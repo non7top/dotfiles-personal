@@ -1,9 +1,16 @@
 ---
 name: git-workflow
-description: Use before committing, branching, pushing, rebasing, opening or merging a pull request (one PR may carry several similar atomic commits), closing issues from a PR, posting public text on GitHub, or writing, editing or triggering a GitHub Actions workflow. Holds the commit, branch and PR conventions, the merge and default-branch safety lines, and the rule to test workflows locally with act.
+description: Use at the start of any task that reads or changes code in a git repo (to check the checkout is not stale), and before committing, branching, pushing, rebasing, opening or merging a pull request (one PR may carry several similar atomic commits), closing issues from a PR, posting public text on GitHub, or writing, editing or triggering a GitHub Actions workflow. Holds the commit, branch and PR conventions, the merge and default-branch safety lines, and the rule to test workflows locally with act.
 ---
 
 # Git, PRs and CI
+
+## Start from fresh code
+
+- **Never explore or edit a stale checkout.** Before reading code for a task (a fix, a feature, an issue), run `git fetch origin`, then check the current branch against the default branch: `git status -sb`, `git log --oneline HEAD..origin/<default>`, and whether the branch's PR is already merged (`gh pr list --head <branch> --state all`). A branch whose PR is merged, or that is behind the default branch, is stale.
+- **New work starts on a new branch from the fresh default branch** (`git switch -c <branch> origin/<default>`), then `git branch --unset-upstream` so a bare push cannot target the default branch. Do not continue a finished branch for an unrelated task.
+- Do this before the first file read, not at commit time. Code read from a stale tree has to be re-read or re-checked against `git diff --stat <old-base> origin/<default>` once the tree is updated.
+- A dirty tree is not a reason to skip the check: stash or commit first, never discard.
 
 ## Commits
 
