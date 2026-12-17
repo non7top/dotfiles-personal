@@ -1,9 +1,16 @@
 ---
 name: git-workflow
-description: Use before committing, branching, pushing, rebasing, opening or merging a pull request (one PR may carry several similar atomic commits), closing issues from a PR, posting public text on GitHub, or writing, editing or triggering a GitHub Actions workflow. Holds the commit, branch and PR conventions, the merge and default-branch safety lines, and the rule to test workflows locally with act.
+description: Use at the start of any task that reads or changes code in a git repo (to check the checkout is not stale), and before committing, branching, pushing, rebasing, opening or merging a pull request (one PR may carry several similar atomic commits), closing issues from a PR, posting public text on GitHub, or writing, editing or triggering a GitHub Actions workflow. Holds the commit, branch and PR conventions, the merge and default-branch safety lines, and the rule to test workflows locally with act.
 ---
 
 # Git, PRs and CI
+
+## Start from fresh code
+
+- **Never explore or edit a stale checkout.** Before reading code for a task (a fix, a feature, an issue), run `git fetch origin`, then check the current branch against the default branch: `git status -sb`, `git log --oneline HEAD..origin/<default>`, and whether the branch's PR is already merged (`gh pr list --head <branch> --state all`). A branch whose PR is merged, or that is behind the default branch, is stale.
+- **New work starts on a new branch from the fresh default branch** (`git switch -c <branch> origin/<default>`), then `git branch --unset-upstream` so a bare push cannot target the default branch. Do not continue a finished branch for an unrelated task.
+- Do this before the first file read, not at commit time. Code read from a stale tree has to be re-read or re-checked against `git diff --stat <old-base> origin/<default>` once the tree is updated.
+- A dirty tree is not a reason to skip the check: stash or commit first, never discard.
 
 ## Commits
 
@@ -34,3 +41,12 @@ A user's draft wording for a public PR, issue or comment is not a request to pos
 ## GitHub Actions workflows
 
 Before triggering a real `workflow_dispatch` or other run on a workflow just written or edited, run it locally with `act` (available via asdf; don't reinstall). This keeps CI minutes and failed-run history down, and `act` runs the real YAML, so it catches YAML and step-ordering problems that testing extracted commands one by one misses. Using the host binary is correct here: `act` needs the host Docker socket.
+
+### act wipes a bind-mounted tree
+
+Observed once: `act workflow_dispatch -C <repo> --bind` on a workflow whose `actions/checkout` step set `ref:` and `fetch-depth: 0` ran the real checkout, logged `Deleting the contents of '<repo>'` and removed the whole working tree, the old `.git` (all commits) and uncommitted work, then left a root-owned `.git` with `origin` set to `nektos/act` and no objects. A default-input checkout in another job of the same repo was a no-op, so which steps are safe is not predictable.
+
+- Commit or `git stash -u` before any act run, so a second copy exists.
+- Run act on a throwaway copy, never on the real tree: `git clone --no-hardlinks <repo> /tmp/claude-<project>-act`, then `act -C /tmp/claude-<project>-act --bind ...`. Jobs that run `docker compose` with `.:/app` need `--bind` so the host path resolves; on the copy that is harmless. Remove the copy and any `act-*` containers you started when done (`docker rm -fv`, only your own).
+- A checkout with `fetch-depth: 0` or `ref:` hangs when the copy has no reachable `origin` (a repo not yet on GitHub). Test those jobs after the first push, or leave them to the first real run and say so.
+- If it happens anyway: the files are recoverable from the Claude Code transcript (`~/.claude/projects/<project>/<session>.jsonl`: every Read result and Edit/Write input) and `~/.claude/file-history/<session>/`; a build made with another agent (opencode) is in `~/.local/share/opencode/opencode.db`. Check that the leftover root-owned `.git` has no objects before removing it with `sudo rm -rf`.

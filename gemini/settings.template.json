@@ -1,6 +1,7 @@
 {
   "allowNonWorkspaceAccess": true,
   "enableTerminalSandbox": false,
+  "notifications": true,
   "statusLine": {
     "command": "~/.gemini/statusline-command.sh",
     "enabled": true,
