@@ -158,7 +158,15 @@ function build_prompt() {
 
     [ -n "${PROMPT_DEBUG:-}" ] && echo "PROMPT_DEBUG cols=$cols left_len=$left_len right_len=$right_len pad=$pad ucolor=$ucolor" >&2
 
-    PS1="${left}$(printf '%*s' "$pad" '')${right}\n$ "
+    local title=""
+    case "$TERM" in
+        xterm*|putty*|rxvt*|tmux*|screen*)
+            # Outside `left` so _prompt_visible_len doesn't count the title as prompt width.
+            title='\[\e]0;\u@\h: \w\a\]'
+            ;;
+    esac
+
+    PS1="${title}${left}$(printf '%*s' "$pad" '')${right}\n$ "
 }
 
 PROMPT_COMMAND=build_prompt
