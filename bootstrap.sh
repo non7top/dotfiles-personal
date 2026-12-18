@@ -193,11 +193,11 @@ if command -v uv &>/dev/null; then
         pkg="${line%% *}"
         if uv tool list 2>/dev/null | grep -q "^${pkg} "; then
             success "uv tool ${pkg} already installed"
-        elif uv tool install $line; then
+        elif uv tool install --force $line; then
             success "uv tool ${pkg} installed"
         else
             skip "uv tool FAILED: ${pkg}" \
-                 "error is directly above; retry with: uv tool install ${line}"
+                 "error is directly above; retry with: uv tool install --force ${line}"
         fi
     done < "$SCRIPT_DIR/_uv-tools"
 else
