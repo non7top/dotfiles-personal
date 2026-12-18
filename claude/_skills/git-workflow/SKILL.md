@@ -40,7 +40,7 @@ A user's draft wording for a public PR, issue or comment is not a request to pos
 
 ## GitHub Actions workflows
 
-Before triggering a real `workflow_dispatch` or other run on a workflow just written or edited, run it locally with `act` (available via asdf; don't reinstall). This keeps CI minutes and failed-run history down, and `act` runs the real YAML, so it catches YAML and step-ordering problems that testing extracted commands one by one misses. Using the host binary is correct here: `act` needs the host Docker socket.
+Before triggering a real `workflow_dispatch` or other run on a workflow just written or edited, run it locally with `act` (available via mise; don't reinstall). This keeps CI minutes and failed-run history down, and `act` runs the real YAML, so it catches YAML and step-ordering problems that testing extracted commands one by one misses. Using the host binary is correct here: `act` needs the host Docker socket.
 
 ### act wipes a bind-mounted tree
 
