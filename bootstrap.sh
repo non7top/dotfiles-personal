@@ -77,6 +77,8 @@ if [ -e "$HOME/.config/mise" ] && [ ! -L "$HOME/.config/mise" ]; then
     echo "  backed up .config/mise -> .config/mise.bak"
 fi
 ln -sfn "$SCRIPT_DIR/config/_mise" "$HOME/.config/mise"
+# Not named .tool-versions: mise skips a .tool-versions symlinked to a differently named file.
+ln -sfn "$SCRIPT_DIR/config/_mise/config.toml" "$HOME/.tools_versions"
 
 # helm-git's asdf plugin install script invokes `helm`, so install and shim helm first.
 info "Installing helm..."
