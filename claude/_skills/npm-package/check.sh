@@ -37,10 +37,28 @@ for repo in "$@"; do
     grep -qE 'NPM_TOKEN|NODE_AUTH_TOKEN' "$f" && wgap "uses an npm token; use trusted publishing"
     grep -qE 'registry-url:' "$f" || wgap "setup-node without registry-url"
     grep -qE 'npm publish +"?(\$TARBALL|\./|\$\{?[A-Za-z_]*TARBALL)' "$f" || wgap "npm publish does not take a packed tarball (./path.tgz or \$TARBALL)"
+    if grep -qE 'npm publish +"?\$\{?TARBALL' "$f"; then
+      grep -qE 'TARBALL=\./' "$f" || wgap "TARBALL does not start with ./, so npm reads it as a GitHub owner/repo"
+    fi
     grep -qE 'npm publish .*--provenance( |$)' "$f" || wgap "npm publish without --provenance"
     grep -qE 'workflow_dispatch' "$f" || wgap "no workflow_dispatch to backfill a release"
     grep -qE 'uses: [^ ]+@(main|master|latest)$' "$f" && wgap "an action is pinned to a branch"
   done
+
+  # A pin that does not exist fails in "Set up job", before any step; actionlint does not look.
+  if command -v gh > /dev/null 2>&1; then
+    for f in "$repo"/.github/workflows/*.yml "$repo"/.github/workflows/*.yaml; do
+      [ -f "$f" ] || continue
+      for u in $(grep -hoE 'uses: [A-Za-z0-9_-]+/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[A-Za-z0-9_.-]+' "$f" | sed 's/^uses: //' | sort -u); do
+        ref="${u##*@}"
+        [[ "$ref" =~ ^[0-9a-f]{40}$ ]] && continue
+        slug=$(echo "${u%@*}" | cut -d/ -f1,2)
+        gh api "repos/$slug/git/ref/tags/$ref" > /dev/null 2>&1 && continue
+        gh api "repos/$slug/git/ref/heads/$ref" > /dev/null 2>&1 && continue
+        echo "$name: ${f##*/}: $u does not resolve to a tag or branch"; bad=1
+      done
+    done
+  fi
   shopt -u nullglob
 done
 

@@ -68,14 +68,15 @@ From the first release-please release on, CI publishes with provenance and no to
 
 ## 5. release.yml
 
-Wiring A or B from `gh-release`. npm-specific parts:
+Wiring A or B from `gh-release`. Start from the `release.yml` of a sibling package that has already published, not from memory, and diff against it before the first run: a release run that fails costs a tag and a release. Every pinned action must exist (`check.sh` resolves them). npm-specific parts:
 
 - Job: `environment: npm`, permissions `contents: write`, `id-token: write`, `attestations: write`. No `NPM_TOKEN` or `NODE_AUTH_TOKEN` secret anywhere.
 - A step that fails when the tag does not equal `v` plus `package.json` version.
 - `make image`, `make install`, `make check`, `make smoke` before anything is packed.
 - `actions/setup-node` with `node-version: 24` and `registry-url: https://registry.npmjs.org`, then `npm install -g npm@^11.5.1`: trusted publishing needs npm 11.5.1 or newer and Node 22.14 or newer on a GitHub-hosted runner.
-- Pack once: `npm pack --pack-destination release`, fail unless exactly one tarball, `sha256sum` into `SHA256SUMS`, attest, cosign sign (per `gh-release`).
+- Pack once: `npm pack --pack-destination release`, fail unless exactly one tarball, `sha256sum` into `SHA256SUMS`, attest, cosign sign (per `gh-release`). Export the path as `TARBALL=./release/<file>`.
 - Upload the tarball, `SHA256SUMS` and bundles to the GitHub release first, then publish: `npm publish "$TARBALL" --provenance --access public`. The upload goes first so the attested file is on the release even when npm refuses.
+- The `./` in `TARBALL` is required. Without it npm reads `release/x.tgz` as a GitHub `owner/repo`, runs `git ls-remote ssh://git@github.com/release/x.tgz.git` and fails with `Permission denied (publickey)` before it authenticates. `npm publish --dry-run` shows it locally.
 - Skip the publish step when `npm view "<name>@<version>" version` succeeds, so a re-run after a hand publish still reaches the upload.
 - Publish the packed tarball, not the working tree, so npm gets the bytes that were attested. Trusted publishing attaches provenance by itself.
 - A `publish` boolean input (default true) lets `act` build and check without publishing; a real publish cannot run under `act` because there is no OIDC token.
