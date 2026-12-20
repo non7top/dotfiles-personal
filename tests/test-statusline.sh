@@ -114,17 +114,24 @@ else
 fi
 
 out=$(sl_git_segment "$NON_GIT" "" | strip_ansi)
-if [ "$out" = "not in git repo" ]; then
-    ok "git_segment: non-git directory"
+if [ "$out" = "non-git-folder" ]; then
+    ok "git_segment: non-git directory shows folder basename"
 else
-    bad "git_segment: non-git expected 'not in git repo', got '$out'"
+    bad "git_segment: non-git expected 'non-git-folder', got '$out'"
+fi
+
+out=$(HOME="$NON_GIT" sl_git_segment "$NON_GIT" "" | strip_ansi)
+if [ "$out" = "~" ]; then
+    ok "git_segment: non-git home directory shows ~"
+else
+    bad "git_segment: non-git home expected '~', got '$out'"
 fi
 
 out=$(sl_git_segment "$NON_GIT" "" "plan" | strip_ansi)
-if [ "$out" = "not in git repo (plan)" ]; then
+if [ "$out" = "non-git-folder (plan)" ]; then
     ok "git_segment: non-git directory with mode"
 else
-    bad "git_segment: non-git with mode expected 'not in git repo (plan)', got '$out'"
+    bad "git_segment: non-git with mode expected 'non-git-folder (plan)', got '$out'"
 fi
 
 echo "== Antigravity CLI statusline command"
