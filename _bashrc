@@ -161,8 +161,20 @@ function build_prompt() {
     local title=""
     case "$TERM" in
         xterm*|putty*|rxvt*|tmux*|screen*)
+            local repo_root repo_suffix
+            if repo_root=$(git --no-optional-locks rev-parse --show-toplevel 2>/dev/null); then
+                repo_suffix=${repo_root##*/}
+            elif [ "$PWD" = "$HOME" ]; then
+                repo_suffix="~"
+            else
+                repo_suffix=${PWD##*/}
+            fi
+            repo_suffix=" | ${repo_suffix:-/}"
+            repo_suffix=${repo_suffix//\\/\\\\}
+            repo_suffix=${repo_suffix//\$/\\\$}
+            repo_suffix=${repo_suffix//\`/\\\`}
             # Outside `left` so _prompt_visible_len doesn't count the title as prompt width.
-            title='\[\e]0;\u@\h: \w\a\]'
+            title='\[\e]0;\u@\h: \w'"${repo_suffix}"'\a\]'
             ;;
     esac
 
