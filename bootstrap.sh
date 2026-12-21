@@ -315,6 +315,17 @@ fi
 AGY_DIR="$HOME/.gemini/antigravity-cli"
 AGY_SETTINGS="$AGY_DIR/settings.json"
 mkdir -p "$AGY_DIR"
+
+# Expose Claude Code skills to agy without colliding with ~/.gemini/config/skills/
+mkdir -p "$HOME/.gemini/config"
+AGY_SKILLS_CFG="$HOME/.gemini/config/skills.json"
+if [ -L "$AGY_SKILLS_CFG" ] || [ ! -e "$AGY_SKILLS_CFG" ]; then
+    ln -sf "$SCRIPT_DIR/gemini/skills.json" "$AGY_SKILLS_CFG"
+    success "antigravity-cli skills.json linked"
+else
+    skip "$AGY_SKILLS_CFG exists as a real file (not replaced)" \
+         "merge or remove it, then run: ln -sf $SCRIPT_DIR/gemini/skills.json $AGY_SKILLS_CFG"
+fi
 if command -v fsettings &>/dev/null && [ -f "$SCRIPT_DIR/gemini/settings.template.json" ]; then
     info "Applying Antigravity CLI template settings via fsettings..."
     if fsettings -q push "$SCRIPT_DIR/gemini/settings.template.json" "$AGY_SETTINGS"; then
