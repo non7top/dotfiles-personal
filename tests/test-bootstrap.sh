@@ -136,7 +136,7 @@ else
 fi
 
 echo "== dotfiles sync results (the 'claude and other stuff')"
-for link in .bashrc .vimrc .claude/skills .claude/statusline-command.sh .gemini/statusline-command.sh .gemini/title-command.sh; do
+for link in .bashrc .vimrc .claude/CLAUDE.md .claude/skills .claude/statusline-command.sh .gemini/AGENTS.md .gemini/statusline-command.sh .gemini/title-command.sh; do
     if [ -L "$HOME/$link" ]; then
         ok "synced: ~/$link"
     else
@@ -149,6 +149,11 @@ if [ -f "$HOME/.gemini/antigravity-cli/settings.json" ] && jq -e '.enableTermina
     ok "antigravity-cli sandbox disabled in settings.json"
 else
     bad "antigravity-cli sandbox not disabled in settings.json"
+fi
+if [ -L "$HOME/.gemini/config/skills.json" ]; then
+    ok "antigravity-cli skills.json linked"
+else
+    bad "antigravity-cli skills.json not linked"
 fi
 
 echo
