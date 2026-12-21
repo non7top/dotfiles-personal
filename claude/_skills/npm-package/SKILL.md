@@ -17,7 +17,8 @@ Read-only, defaults to the current directory, exits 1 on any gap. Needs `jq`.
 
 - Is the name free: `npm view <name>` must fail with 404. Look at near names too; a name one letter off a popular package is refused or reads as typosquatting. A scoped name (`@scope/name`) needs `--access public` on the first publish.
 - Do the `new-repo` steps first. Public repo: provenance needs a public repository, and `package.json` `repository` must match it exactly, case included.
-- Publishing is outward-facing and needs the owner's login and 2FA: give the owner the commands, do not run `npm login` or `npm publish` yourself. `npm publish --dry-run` needs no login and is fine to run.
+- Publishing is outward-facing and needs the owner's login and 2FA: do not run `npm login`, `npm publish` or `npm trust` yourself. `npm publish --dry-run` needs no login and is fine to run.
+- When the owner asks for the commands, give the whole sequence of section 4 in one code block, in order, with the real package name, repo and version filled in. Never leave a step as prose (the npmjs.com web UI, "then add the trusted publisher") when a command exists; if unsure of a flag, read `npm trust --help` and `npm trust github --help` first.
 
 ## 2. package.json
 
@@ -65,6 +66,21 @@ npm trust list <name>
 - `npm trust revoke --id <id> <name>` removes an entry.
 
 From the first release-please release on, CI publishes with provenance and no token.
+
+What the owner gets, as one block with the names filled in (use the repo's own pack target instead of `npm pack` when it has one):
+
+```
+make build
+mkdir -p pack
+npm pack --pack-destination pack
+npm login
+npm publish ./pack/<name>-0.0.0.tgz --access public --provenance=false
+npm trust github <name> --file release.yml --repo OWNER/REPO --env npm --allow-publish
+npm trust list <name>
+npm view <name> version
+```
+
+If a release tag already exists without published files, add the backfill line: `gh workflow run release.yml --repo OWNER/REPO -f tag=vX.Y.Z`.
 
 ## 5. release.yml
 
