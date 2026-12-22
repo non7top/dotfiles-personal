@@ -46,7 +46,7 @@ Order in the job, for every platform:
 Rules from past failures:
 - Fail when a glob matches nothing (`shopt -s nullglob` plus a counter, `if [ "$signed" -eq 0 ]; then exit 1`). A silent empty loop once shipped a release with no signatures.
 - Quote file names and never pass a list through a text file or an unquoted `$(cat ...)`: a product name with a space split one path into three arguments.
-- Pin actions to a tag and let Dependabot move them.
+- Pin actions to a tag and let Dependabot move them. Check the tag exists before the first run (`gh api repos/<owner>/<action>/git/ref/tags/<tag>`): a floating major tag an action does not publish (`@v4` when only `v4.1.4` exists) fails in "Set up job", before any step, and neither actionlint nor `act` notices.
 - Asset names carry the tag, so downloads are distinguishable.
 
 ## 3. Per platform

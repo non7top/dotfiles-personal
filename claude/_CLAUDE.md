@@ -95,6 +95,7 @@ Load the `git-workflow` skill (`~/.claude/skills/git-workflow/SKILL.md`) first. 
 - Commits are atomic (one change, its files); PRs may group similar changes.
 - New/standard repo setup: `new-repo` skill (`~/.claude/skills/new-repo/SKILL.md`).
 - Release workflows: `gh-release` skill (`~/.claude/skills/gh-release/SKILL.md`).
+- npm packages (package.json, first publish, trusted publisher, release workflow): `npm-package` skill (`~/.claude/skills/npm-package/SKILL.md`); never run `npm login` or `npm publish` yourself.
 - Test new/edited workflows locally with `act` on a throwaway copy first; never `act --bind` on the real tree (checkout can wipe `.git` included).
 
 ## Keep private out of public
