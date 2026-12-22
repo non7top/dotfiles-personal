@@ -34,15 +34,15 @@ else
     warn "sudo needs a password or is unavailable; skipping apt-get steps"
 fi
 
-# Everything we need from apt: unzip/zstd for asdf plugins whose archives
-# need them (awscli and tflint unzip theirs, ollama ships a .tar.zst).
+# Everything we need from apt: unzip/zstd for tool archives (awscli, tflint, ollama)
+# and libatomic1 for node >= 26.
 APT_PKGS=()
 command -v unzip &>/dev/null || APT_PKGS+=(unzip)
 command -v zstd  &>/dev/null || APT_PKGS+=(zstd)
 # nodejs >= 26 dynamically links libatomic; without it every npm call fails
 ldconfig -p 2>/dev/null | grep -q libatomic.so.1 || APT_PKGS+=(libatomic1)
 if [ ${#APT_PKGS[@]} -eq 0 ]; then
-    success "apt packages already installed (unzip, zstd)"
+    success "apt packages already installed (unzip, zstd, libatomic1)"
 elif [ "$SUDO_OK" -eq 1 ]; then
     info "Installing ${APT_PKGS[*]}..."
     sudo apt-get update -qq
@@ -53,83 +53,55 @@ else
          "run: sudo apt-get install -y ${APT_PKGS[*]}  then re-run bootstrap.sh"
 fi
 
-# Install asdf binary
-if command -v asdf &>/dev/null; then
-    success "asdf already installed ($(asdf version))"
+# Make ~/.local/bin and mise shims visible on re-runs and for tools installed below
+MISE_SHIMS="${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims"
+export PATH="$HOME/.local/bin:$MISE_SHIMS:$PATH"
+
+# Install mise binary
+if command -v mise &>/dev/null; then
+    success "mise already installed ($(mise --version))"
 else
-    info "Installing asdf..."
+    info "Installing mise..."
     mkdir -p "$HOME/.local/bin"
-    # Resolve the latest tag from the release-page redirect, not the
-    # GitHub API: unauthenticated api.github.com is rate-limited to
-    # 60 req/hr per IP and used to abort the whole bootstrap (empty
-    # version -> malformed download URL) when throttled.
-    ASDF_VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
-        https://github.com/asdf-vm/asdf/releases/latest | sed 's|.*/tag/v||')
-    [ -n "$ASDF_VERSION" ] || die "could not resolve latest asdf version
-      fix: check network access to github.com, then re-run bootstrap.sh"
-    case "$(uname -m)" in
-        x86_64)        ASDF_ARCH=amd64 ;;
-        aarch64|arm64) ASDF_ARCH=arm64 ;;
-        *) die "no asdf release binary for architecture $(uname -m)
-      fix: install asdf by hand, then re-run bootstrap.sh" ;;
-    esac
-    info "Downloading asdf v${ASDF_VERSION}..."
-    curl -fsSL "https://github.com/asdf-vm/asdf/releases/download/v${ASDF_VERSION}/asdf-v${ASDF_VERSION}-linux-${ASDF_ARCH}.tar.gz" \
-        | tar -xz -C "$HOME/.local/bin" asdf
-    export PATH="$HOME/.local/bin:$PATH"
-    success "asdf v${ASDF_VERSION} installed"
+    curl -fsSL https://mise.run | sh
+    command -v mise &>/dev/null || die "mise install did not place binary on PATH
+      fix: check network access to mise.run, then re-run bootstrap.sh"
+    success "mise $(mise --version) installed"
 fi
 
-# Add plugins and install tools from _tool-versions
-ln -sf "$SCRIPT_DIR/_tool-versions" "$HOME/.tool-versions"
+# Link global mise config before installing tools (and before dotfiles --sync,
+# so a pre-existing real ~/.config/mise directory does not block symlinking).
+mkdir -p "$HOME/.config"
+if [ -e "$HOME/.config/mise" ] && [ ! -L "$HOME/.config/mise" ]; then
+    mv "$HOME/.config/mise" "$HOME/.config/mise.bak"
+    echo "  backed up .config/mise -> .config/mise.bak"
+fi
+ln -sfn "$SCRIPT_DIR/config/_mise" "$HOME/.config/mise"
+# Not named .tool-versions: mise skips a .tool-versions symlinked to a differently named file.
+ln -sfn "$SCRIPT_DIR/config/_mise/config.toml" "$HOME/.tools_versions"
 
-info "Adding asdf plugins..."
-while IFS=' ' read -r tool _version; do
-    if asdf plugin list 2>/dev/null | grep -q "^${tool}$"; then
-        success "plugin ${tool} already added"
-    else
-        echo -n "  adding ${tool}... "
-        plugin_url=$(grep "^${tool} " "$SCRIPT_DIR/_asdf-plugin-sources" 2>/dev/null | awk '{print $2}' || true)
-        if asdf plugin add "$tool" $plugin_url; then
-            echo -e "${GREEN}done${RESET}"
-        else
-            die "failed to add plugin ${tool}
-      fix: error is directly above; check the ${tool} entry in _asdf-plugin-sources and network access, then re-run bootstrap.sh"
-        fi
-    fi
-done < "$SCRIPT_DIR/_tool-versions"
-
-# Shims must be on PATH *before* installing: some plugins' install
-# callbacks invoke tools installed just before them (helm-git runs
-# `helm`), and everything after this point needs the shims anyway.
-# This used to happen by sourcing _bashrc after the install -- too late
-# for helm-git, and sourcing an interactive rc file under
-# `set -euo pipefail` is fragile; export the one thing we need instead.
-export PATH="$HOME/.local/bin:$HOME/.asdf/shims:$PATH"
-
-# Install per tool (not one bulk `asdf install`) so a failure is
-# attributed to the exact tool at the exact moment, and one bad tool
-# doesn't hide which of the other 20 worked.
-info "Installing tools from _tool-versions..."
-ASDF_FAILED=0
-while IFS=' ' read -r tool version; do
-    [ -z "$tool" ] && continue
-    if asdf install "$tool" "$version"; then
-        success "${tool} ${version}"
-    else
-        skip "asdf tool FAILED: ${tool} ${version}" \
-             "error is directly above this line; retry with: asdf install ${tool} ${version}"
-        ASDF_FAILED=1
-    fi
-done < "$SCRIPT_DIR/_tool-versions"
-if [ "$ASDF_FAILED" -eq 0 ]; then
-    success "All tools installed"
+# helm-git's asdf plugin install script invokes `helm`, so install and shim helm first.
+info "Installing helm..."
+if mise install --yes helm && mise reshim; then
+    success "helm installed"
+else
+    skip "mise tool FAILED: helm" \
+         "error is directly above this line; retry with: mise install --yes helm"
 fi
 
-# helm plugin self-registration silently fails during asdf install (helm shim not yet active)
+info "Installing tools from ~/.config/mise/config.toml..."
+if mise install --yes && mise reshim; then
+    success "All mise tools installed"
+else
+    skip "one or more mise tools FAILED" \
+         "error is directly above; retry with: mise install --yes"
+fi
+
+# helm plugin self-registration can fail or extract into a subdir (helm-diff -> diff/)
 if command -v helm &>/dev/null; then
     for hp in helm-diff helm-git; do
-        asdf plugin list 2>/dev/null | grep -q "^${hp}$" || continue
+        hp_dir=$(mise where "$hp" 2>/dev/null || true)
+        [ -n "$hp_dir" ] || continue
         # plugin.yaml names vary: helm-diff registers as "diff", helm-git
         # as "helm-git" -- accept either form when checking.
         short="${hp#helm-}"
@@ -138,20 +110,21 @@ if command -v helm &>/dev/null; then
             continue
         fi
         info "Registering helm plugin ${hp}..."
-        helm plugin install "$(asdf where "$hp")" 2>/dev/null || \
-        helm plugin install "$(asdf where "$hp")/${hp}" 2>/dev/null || true
-        # registration above is best-effort two path guesses; trust only
+        helm plugin install "$hp_dir" 2>/dev/null || \
+        helm plugin install "${hp_dir}/${hp}" 2>/dev/null || \
+        helm plugin install "${hp_dir}/${short}" 2>/dev/null || true
+        # registration above is best-effort path guesses; trust only
         # what `helm plugin list` confirms
         if helm plugin list 2>/dev/null | grep -qE "^(${short}|${hp})[[:space:]]"; then
             success "${hp} registered"
         else
             skip "helm plugin ${hp} failed to register" \
-                 "run without output suppression: helm plugin install \"\$(asdf where ${hp})\""
+                 "run without output suppression: helm plugin install \"\$(mise where ${hp})/${short}\""
         fi
     done
 else
     skip "helm not found, skipping helm plugin registration" \
-         "fix the helm asdf install above, then re-run bootstrap.sh"
+         "fix the helm mise install above, then re-run bootstrap.sh"
 fi
 
 # Install krew plugins
@@ -171,7 +144,7 @@ if command -v krew &>/dev/null; then
     done < "$SCRIPT_DIR/_krew-plugins"
 else
     skip "krew not found, skipping krew plugins" \
-         "fix the krew asdf install above, then re-run bootstrap.sh"
+         "fix the krew mise install above, then re-run bootstrap.sh"
 fi
 
 # gh_ext_source <extension dir>: print OWNER/REPO the extension was installed from, empty if unknown
@@ -211,7 +184,7 @@ if command -v gh &>/dev/null; then
     done < "$SCRIPT_DIR/_gh-extensions"
 else
     skip "gh not found, skipping gh extensions" \
-         "fix the github-cli asdf install above, then re-run bootstrap.sh"
+         "fix the github-cli mise install above, then re-run bootstrap.sh"
 fi
 
 # Install uv tools (each line: package name, optionally followed by uv args)
@@ -222,16 +195,16 @@ if command -v uv &>/dev/null; then
         pkg="${line%% *}"
         if uv tool list 2>/dev/null | grep -q "^${pkg} "; then
             success "uv tool ${pkg} already installed"
-        elif uv tool install $line; then
+        elif uv tool install --force $line; then
             success "uv tool ${pkg} installed"
         else
             skip "uv tool FAILED: ${pkg}" \
-                 "error is directly above; retry with: uv tool install ${line}"
+                 "error is directly above; retry with: uv tool install --force ${line}"
         fi
     done < "$SCRIPT_DIR/_uv-tools"
 else
     skip "uv not found, skipping uv tools" \
-         "fix the uv asdf install above, then re-run bootstrap.sh"
+         "fix the uv mise install above, then re-run bootstrap.sh"
 fi
 
 # Install npm global tools
@@ -248,12 +221,12 @@ if command -v npm &>/dev/null; then
     done < "$SCRIPT_DIR/_npm-global-tools"
 else
     skip "npm not found, skipping npm global tools" \
-         "fix the nodejs asdf install above, then re-run bootstrap.sh"
+         "fix the node mise install above, then re-run bootstrap.sh"
 fi
 
 # session-manager-plugin: `aws ssm start-session` shells out to it, and
-# there is no asdf plugin. Extracting the .deb needs no sudo, unlike dpkg -i.
-# Tracks "latest" like asdf/vim-plug above; amd64 only like the asdf step.
+# there is no mise plugin. Extracting the .deb needs no sudo, unlike dpkg -i.
+# Tracks "latest" like vim-plug below; amd64 only.
 if command -v session-manager-plugin &>/dev/null; then
     success "session-manager-plugin already installed"
 else

@@ -14,9 +14,8 @@ ok()  { echo "  ok: $1"; pass=$((pass + 1)); }
 bad() { echo "  FAIL: $1"; fail=$((fail + 1)); }
 
 echo "== running bootstrap.sh"
-# Run from $HOME like a real user: several asdf plugins (kyverno-cli,
-# ripsecrets, uv) extract/download into the current working directory,
-# and /repo is mounted read-only in the test container.
+# Run from $HOME like a real user: some installers extract into the
+# current working directory, and /repo is mounted read-only in the test container.
 cd "$HOME"
 if bash "$REPO/bootstrap.sh"; then
     ok "bootstrap.sh exited 0"
@@ -25,10 +24,10 @@ else
 fi
 
 # What an interactive shell would have on PATH after bootstrap
-export PATH="$HOME/.local/bin:$HOME/.asdf/shims:${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
+export PATH="$HOME/.local/bin:${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims:${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
 
 echo "== core commands"
-for c in asdf dotfiles pre-commit; do
+for c in mise dotfiles pre-commit; do
     if command -v "$c" >/dev/null 2>&1; then
         ok "$c on PATH"
     else
@@ -36,18 +35,28 @@ for c in asdf dotfiles pre-commit; do
     fi
 done
 
-echo "== asdf tools from _tool-versions"
-if command -v asdf >/dev/null 2>&1; then
-    while IFS=' ' read -r tool version; do
+echo "== mise tools from config/_mise/config.toml"
+if command -v mise >/dev/null 2>&1; then
+    in_tools=0
+    while IFS= read -r line || [ -n "$line" ]; do
+        line=${line%%#*}
+        case "$line" in
+            "[tools]") in_tools=1; continue ;;
+            "["*)      in_tools=0; continue ;;
+        esac
+        [ "$in_tools" -eq 1 ] || continue
+        [[ "$line" == *"="* ]] || continue
+        tool=$(echo "${line%%=*}" | tr -d '[:space:]"')
+        version=$(echo "${line#*=}" | tr -d '[:space:]"')
         [ -z "$tool" ] && continue
-        if asdf list "$tool" 2>/dev/null | grep -q "$version"; then
-            ok "asdf: $tool $version"
+        if mise ls --installed "$tool" 2>/dev/null | grep -qE "(^|[[:space:]])${version}([[:space:]]|$)"; then
+            ok "mise: $tool $version"
         else
-            bad "asdf: $tool $version not installed"
+            bad "mise: $tool $version not installed"
         fi
-    done < "$REPO/_tool-versions"
+    done < "$REPO/config/_mise/config.toml"
 else
-    bad "asdf missing entirely - skipping per-tool checks"
+    bad "mise missing entirely - skipping per-tool checks"
 fi
 
 echo "== helm plugins"
@@ -118,7 +127,7 @@ if command -v npm >/dev/null 2>&1; then
         fi
     done < "$REPO/_npm-global-tools"
 else
-    bad "npm not on PATH (nodejs asdf install failed?) - npm step would have aborted the script"
+    bad "npm not on PATH (node mise install failed?) - npm step would have aborted the script"
 fi
 
 echo "== vim-plug"
@@ -136,7 +145,7 @@ else
 fi
 
 echo "== dotfiles sync results (the 'claude and other stuff')"
-for link in .bashrc .vimrc .claude/CLAUDE.md .claude/skills .claude/statusline-command.sh .gemini/AGENTS.md .gemini/statusline-command.sh .gemini/title-command.sh; do
+for link in .bashrc .vimrc .config/mise .claude/CLAUDE.md .claude/skills .claude/statusline-command.sh .gemini/AGENTS.md .gemini/statusline-command.sh .gemini/title-command.sh; do
     if [ -L "$HOME/$link" ]; then
         ok "synced: ~/$link"
     else

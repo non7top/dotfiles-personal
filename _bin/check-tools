@@ -66,22 +66,21 @@ else
     done <<< "$installed"
 fi
 
-# --- asdf ---
-echo -e "\n${BLD}asdf tools${RST} (~/.tool-versions)"
-if [ ! -f ~/.tool-versions ]; then
-    echo "  ~/.tool-versions not found"
+# --- mise ---
+echo -e "\n${BLD}mise tools${RST} (~/.config/mise/config.toml)"
+if [ ! -f ~/.config/mise/config.toml ]; then
+    echo "  ~/.config/mise/config.toml not found"
 else
-    while IFS=' ' read -r tool version || [ -n "$tool" ]; do
+    while IFS=$'\t' read -r tool req_ver inst_ver installed; do
         [ -z "$tool" ] && continue
-        installed_ver=$(asdf list "$tool" 2>&1 | tr -d ' *' | tail -1 || true)
-        if [ -z "$installed_ver" ]; then
-            missing "$tool $version"; discrepancies=$((discrepancies + 1))
-        elif [ "$installed_ver" != "$version" ]; then
-            echo -e "  ${YLW}≠ mismatch${RST}  $tool (manifest: $version, installed: $installed_ver)"; discrepancies=$((discrepancies + 1))
+        if [ "$installed" != "true" ]; then
+            missing "$tool $req_ver"; discrepancies=$((discrepancies + 1))
+        elif [ "$inst_ver" != "$req_ver" ]; then
+            echo -e "  ${YLW}≠ mismatch${RST}  $tool (manifest: $req_ver, installed: $inst_ver)"; discrepancies=$((discrepancies + 1))
         else
-            ok "$tool $version"
+            ok "$tool $req_ver"
         fi
-    done < ~/.tool-versions
+    done < <(cd "$HOME" && mise ls --json | jq -r 'to_entries[] | .key as $k | .value[] | select(.requested_version != null) | [$k, .requested_version, .version, (.installed | tostring)] | @tsv')
 fi
 
 # --- krew ---
