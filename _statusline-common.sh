@@ -72,7 +72,7 @@ sl_fmt_days() {
     [ "$h" -gt 0 ] && echo "${d}d${h}h" || echo "${d}d"
 }
 
-# Git segment: "<dirname> [<branch>] +N -M" or "not in git repo".
+# Git segment: "<dirname> [<branch>] +N -M", or just "<dirname>" outside a repo.
 sl_git_segment() {
     local cwd=$1 branch=$2 mode=${3:-}
     local repo_root dir_name
@@ -93,7 +93,12 @@ sl_git_segment() {
     fi
 
     if [ -z "$branch" ]; then
-        sl_seg "${sl_light_yellow}not in git repo${sl_reset}${mode_part}"
+        if [ "$cwd" = "$HOME" ]; then
+            dir_name="~"
+        else
+            dir_name=$(basename "$cwd")
+        fi
+        sl_seg "${sl_yellow}${dir_name}${sl_reset}${mode_part}"
         return
     fi
 
