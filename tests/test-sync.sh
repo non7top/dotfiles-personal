@@ -32,6 +32,11 @@ if [ -L "$FAKEHOME/.claude/skills" ]; then
 else
     bad "package entry not linked (.claude/skills)"
 fi
+if [ -L "$FAKEHOME/.config/mise" ]; then
+    ok "package entry linked (.config/mise)"
+else
+    bad "package entry not linked (.config/mise)"
+fi
 if [ -L "$FAKEHOME/.env.d" ]; then
     ok "env drop-in dir linked (.env.d)"
 else

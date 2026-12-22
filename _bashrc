@@ -203,17 +203,21 @@ path_append "$HOME/.bin"
 [[ -d "$HOME/perl5/bin" ]] && path_prepend "$HOME/perl5/bin"
 path_prepend "$HOME/.java/bin"
 [[ -d "$HOME/.okta/bin" ]] && path_prepend "$HOME/.okta/bin"
-# asdf: source shell integration for bash-based install, or add shims for Go binary install
-if [ -f "$HOME/.asdf/asdf.sh" ]; then
-    . "$HOME/.asdf/asdf.sh"
-else
-    path_prepend "$HOME/.asdf/shims"
-fi
 path_prepend "${KREW_ROOT:-$HOME/.krew}/bin"
 path_prepend "$HOME/bin"
 path_prepend "$HOME/.local/bin"
 path_prepend "$HOME/.tfenv/bin"
 export PATH
+
+# mise: hook into interactive shells, or expose shims for non-interactive shells
+if command -v mise >/dev/null 2>&1; then
+    case $- in
+        *i*) eval "$(mise activate bash)" ;;
+        *)   eval "$(mise activate bash --shims)" ;;
+    esac
+else
+    path_prepend "${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims"
+fi
 
 alias gcd='cd $(git root)'
 alias k='kubectl'

@@ -21,8 +21,8 @@ Files are managed with `dotfiles <https://github.com/jbernard/dotfiles>`_ using 
 
 ``bootstrap.sh`` will:
 
-- install asdf (latest binary from GitHub releases)
-- add asdf plugins and install all tools from ``_tool-versions`` (including ``uv``)
+- install mise (via https://mise.run)
+- install all tools from ``config/_mise/config.toml`` (including ``uv``)
 - ``uv tool install`` everything in ``_uv-tools`` (``dotfiles``, ``pre-commit``, ...)
 - run ``dotfiles --sync``
 
