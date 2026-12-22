@@ -52,6 +52,16 @@ if [ ! -e "$FAKEHOME/.gemini/settings.template.json" ]; then
 else
     bad "gemini/settings.template.json was synced into .gemini"
 fi
+if [ ! -e "$FAKEHOME/.gemini/skills.json" ]; then
+    ok "gemini/skills.json is not synced into .gemini"
+else
+    bad "gemini/skills.json was synced into .gemini"
+fi
+if [ -L "$FAKEHOME/.gemini/AGENTS.md" ] && [ "$(readlink -f "$FAKEHOME/.gemini/AGENTS.md")" = "$(readlink -f "$REPO/claude/_CLAUDE.md")" ]; then
+    ok "gemini/AGENTS.md resolves to claude/_CLAUDE.md"
+else
+    bad "gemini/AGENTS.md not linked to claude/_CLAUDE.md"
+fi
 if [ -z "$(DF --check)" ]; then
     ok "--check clean after fresh sync"
 else

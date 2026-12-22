@@ -2,12 +2,12 @@ DOCKER_UID := $(shell id -u)
 DOCKER_GID := $(shell id -g)
 export DOCKER_UID DOCKER_GID
 
-.PHONY: build test test-hooks test-statusline test-env-dropins test-docker-clean test-gcl test-hooks-mutation test-bootstrap act act-clean shell destroy
+.PHONY: build test test-hooks test-statusline test-env-dropins test-docker-clean test-gcl test-agent-guidance test-hooks-mutation test-bootstrap act act-clean shell destroy
 
 build:
 	docker compose build
 
-test: build test-hooks test-statusline test-env-dropins test-docker-clean test-gcl
+test: build test-hooks test-statusline test-env-dropins test-docker-clean test-gcl test-agent-guidance
 	docker compose run --rm test
 
 test-hooks: build
@@ -24,6 +24,9 @@ test-gcl: build
 
 test-docker-clean: build
 	docker compose run --rm test /repo/tests/test-docker-clean.sh
+
+test-agent-guidance: build
+	docker compose run --rm test /repo/tests/test-agent-guidance.sh
 
 # Applies deliberate relaxations to the hooks; every one must make the hook tests fail.
 test-hooks-mutation: build

@@ -1,9 +1,21 @@
 Antigravity CLI config
 ======================
 
-Files in this directory sync into ``~/.gemini`` (``_statusline-command.sh`` becomes
+Files in this directory sync into ``~/.gemini`` (``_AGENTS.md`` becomes
+``~/.gemini/AGENTS.md``, ``_statusline-command.sh`` becomes
 ``~/.gemini/statusline-command.sh``, ``_title-command.sh`` becomes
 ``~/.gemini/title-command.sh``).
+
+Rules and skills
+----------------
+
+``_AGENTS.md`` symlinks ``../claude/_CLAUDE.md`` so ``agy`` and Claude Code
+share one global rules file. ``agy`` silently truncates individual rule files at
+24,000 bytes, so ``claude/_CLAUDE.md`` must stay under that cap.
+
+``skills.json`` is ignored by ``dotfiles`` and linked by ``bootstrap.sh`` to
+``~/.gemini/config/skills.json``, exposing ``~/.claude/skills`` to ``agy``
+alongside any machine-local skills under ``~/.gemini/config/skills/``.
 
 Configuration and settings
 --------------------------
