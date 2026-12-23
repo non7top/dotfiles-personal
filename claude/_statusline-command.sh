@@ -35,6 +35,5 @@ sl_usage_segment "$week_pct" "$week_color" "7d" " ↺ ${week_reset_str}" week_se
 wide_bars="${ctx_seg}  ${sess_seg}  ${week_seg}"
 narrow_bars="${narrow_ctx_seg}/${narrow_sess_seg}/${narrow_week_seg}"
 
-# ui_margin accounts for Claude Code's own chrome (2 left indent + 1
-# right reserve) beyond $COLUMNS.
-sl_render_line "$git_seg" "$wide_bars" "$narrow_bars" "$COLUMNS" 3
+# Claude Code needs COLUMNS - 4 or it cuts the line with "..." (documented).
+sl_render_line "$git_seg" "$wide_bars" "$narrow_bars" "$COLUMNS" 4
