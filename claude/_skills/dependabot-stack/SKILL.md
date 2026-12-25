@@ -14,38 +14,41 @@ lockfiles.
 Requires the `gh-stack` extension (`gh extension install github/gh-stack` if
 `gh stack --help` fails).
 
-## Step 0 — Establish repo and starting point
+## Step 0 - Establish repo and starting point
 
 The target repo defaults to the current checkout. Only when `$ARGUMENTS` names a
 repo (`owner/name`) does that win:
 
 ```bash
-REPO="${ARGUMENTS:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
-DEFAULT_BRANCH=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
-ROOT=$(git rev-parse --show-toplevel)
-ORIGINAL_BRANCH=$(git branch --show-current)
+gh repo view --json nameWithOwner,defaultBranchRef
+git rev-parse --show-toplevel
+git branch --show-current
 ```
 
+Put `owner/name` after `view` when `$ARGUMENTS` names one. Note the results as
+`<repo>`, `<default>`, `<root>` and `<original>`, and write the literal values
+into the commands below.
+
 `gh repo view` with no argument reads the current directory's `origin` remote,
-so this fails outside a git checkout — if it does, ask the user which repo to
+so this fails outside a git checkout - if it does, ask the user which repo to
 stack rather than guessing.
 
 Steps 3 and 4 rebase and push locally, so run this skill from a checkout of
-`$REPO`. If `$ARGUMENTS` names a repo the current directory isn't a checkout of,
-stop and ask the user to run it from there. `$DEFAULT_BRANCH` stands in for
+`<repo>`. If `$ARGUMENTS` names a repo the current directory isn't a checkout of,
+stop and ask the user to run it from there. `<default>` stands in for
 `main` on repos that use another name.
 
-## Step 1 — List the open Dependabot PRs
+## Step 1 - List the open Dependabot PRs
 
 ```bash
-gh pr list --repo "$REPO" --author app/dependabot --state open \
+gh pr list --repo <repo> --author app/dependabot --state open \
   --json number,title,headRefName,baseRefName
 ```
 
 Drop any `*-major-updates` PRs from the list before counting; they never enter
-the stack. If 0 or 1 PRs remain, stop — there's nothing to stack.
+the stack. If 0 or 1 PRs remain, stop - there's nothing to stack.
 
-## Step 2 — Determine ordering
+## Step 2 - Determine ordering
 
 Ordering is driven by file overlap, not just category: two PRs that touch the
 same lockfile (`Gemfile.lock`, `yarn.lock`/`package.json`) MUST be adjacent in
@@ -55,13 +58,10 @@ avoids a manual lockfile-conflict resolution later. PRs touching disjoint files
 and can go anywhere, but default to the end of the stack for a stable,
 predictable order week to week.
 
-Check file overlap per PR:
+Check file overlap, one command per PR:
 
 ```bash
-for pr in <pr-numbers>; do
-  echo "=== PR $pr ==="
-  gh pr diff $pr --repo "$REPO" --name-only
-done
+gh pr diff <pr> --repo <repo> --name-only
 ```
 
 Within an overlapping group, order by this fixed priority (most important /
@@ -73,13 +73,13 @@ most likely-to-conflict first):
 4. Anything else touching the same lockfile family
 
 `*-major-updates` PRs are left out of the stack on purpose. A major bump can
-carry breaking changes, so each one needs its own review and its own test run —
+carry breaking changes, so each one needs its own review and its own test run -
 stacking it would bury that behind the rest of the stack. Leave them open and
 tell the user which ones you skipped.
 
 PRs with no file overlap with any other open PR (typically
 `github-actions-updates`, since it only touches `.github/workflows/*.yml`) go
-at the very end of the single combined stack — there's no correctness reason
+at the very end of the single combined stack - there's no correctness reason
 to stack them, but keeping one stack instead of a separate ungrouped PR keeps
 the weekly review to one thing to look at.
 
@@ -94,15 +94,14 @@ dependabot/npm_and_yarn/development-minor-updates-XXXX
 dependabot/github_actions/github-actions-updates-XXXX
 ```
 
-## Step 3 — Rebase each branch onto the previous one
+## Step 3 - Rebase each branch onto the previous one
 
 Do this in a scratch git worktree off the default branch so the user's current
 branch and working tree are never touched:
 
 ```bash
-WT=$(mktemp -d)/stack-wt
-git worktree add "$WT" "$DEFAULT_BRANCH"
-cd "$WT"
+git worktree add --detach /tmp/claude-<project>-stack <default>
+cd /tmp/claude-<project>-stack
 git fetch origin <branch-1> <branch-2> ... <branch-N>
 git checkout -q -B <branch-1> origin/<branch-1>
 ```
@@ -116,7 +115,7 @@ git checkout -q -B <branch-N> origin/<branch-N>
 git rebase <branch-N-minus-1>
 ```
 
-Rebase onto the local `<branch-N-minus-1>`, never `origin/<branch-N-minus-1>` —
+Rebase onto the local `<branch-N-minus-1>`, never `origin/<branch-N-minus-1>` -
 the local one carries the rebase from the previous pair, which hasn't been
 pushed yet.
 
@@ -133,11 +132,11 @@ yarn install --mode=update-lockfile
 `--mode=update-lockfile` rewrites `yarn.lock` without installing `node_modules`,
 which the scratch worktree does not need.
 
-`yarn.lock` can conflict on its own even when `package.json` merges cleanly —
+`yarn.lock` can conflict on its own even when `package.json` merges cleanly -
 its dependency-metadata block is a conflict site in its own right. Regenerating
 the lockfile settles it; do not hand-edit the block.
 
-## Step 4 — Push the rebased branches
+## Step 4 - Push the rebased branches
 
 ```bash
 git push origin <branch-2> <branch-3> ... <branch-N> --force-with-lease
@@ -149,11 +148,11 @@ pushing.)
 Clean up the worktree:
 
 ```bash
-cd "$ROOT"
-git worktree remove "$WT" --force
+cd <root>
+git worktree remove /tmp/claude-<project>-stack --force
 ```
 
-## Step 5 — Register the stack on GitHub
+## Step 5 - Register the stack on GitHub
 
 ```bash
 gh stack link <pr-1> <pr-2> <pr-3> ... <pr-N>
@@ -173,16 +172,16 @@ gh stack view
 Then switch back to whatever branch the user was on before this skill ran:
 
 ```bash
-git checkout "$ORIGINAL_BRANCH"
+git checkout <original>
 ```
 
 ## Notes
 
 - Dependabot will force-push its own branches again if it detects new
-  upstream releases before the stack merges — re-run this skill if that
+  upstream releases before the stack merges - re-run this skill if that
   happens rather than trying to patch the stack incrementally.
 - Merge from the bottom of the stack up. Merging the bottom PR into the
   default branch should cause GitHub to auto-retarget the next PR's base.
-- This process is destructive to branch history (force-push, rebase) — it
+- This process is destructive to branch history (force-push, rebase) - it
   only touches Dependabot's own auto-generated branches, never a
   human-authored branch.
