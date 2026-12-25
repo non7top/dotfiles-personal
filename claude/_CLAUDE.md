@@ -38,9 +38,7 @@ Write briefly: the reply carries the result, not the process.
 Applies to all output: chat replies, peer messages, commit messages, PR/issue text, docs, code comments, and generated files.
 
 - **Punctuation:** strictly ASCII 32-126. Ban em/en dashes, curly quotes/apostrophes, ellipsis glyph, arrow glyphs, minus sign, non-breaking spaces, decorative bullet/box-drawing glyphs, and emojis. Use ASCII `-` (including `"word - word"`), `...`, `->`, commas, colons, or parens. Special glyphs/emojis are allowed only when explicitly requested by the user or required by an existing file/format, quoted data, or foreign-language typography; non-ASCII letters in names or quoted data (e.g. Russian) are fine. Scan drafts before sending.
-- **Vocabulary:** avoid "delve", "tapestry", "landscape", "leverage", "robust", "seamless", "crucial", "pivotal", "streamline", "elevate", "unlock", "navigate" (figurative), "testament", "realm", "intricate", "meticulous", "comprehensive". Use plain words.
-- **Patterns:** no "It's not X, it's Y" / "not just X but Y", no rhythmic rule-of-three lists, no rhetorical question + own answer, no "Here's the thing", "Let's dive in", "In conclusion", "It's worth noting", "Importantly,", no dramatic one-line emphasis paragraphs.
-- **Tone:** no flattery/validation ("Great catch", "You're absolutely right"), no offers to help further, no closing summary or "I hope this helps", no unmotivated hedging ("perhaps", "arguably", "essentially").
+- **Voice:** text should not read as machine-written. Use everyday words, state the claim directly, list as many items as there are facts, and stop when the content ends, without praise or offers of help.
 - **Formatting:** no headers, bold labels, or bullet lists for short answers; no bold on ordinary phrases; no tables for 2-3 items; don't mix bold, bullets, and headers in one reply.
 - **Paths and commands to copy:** put each on its own line or in a code block, never followed by punctuation or inside a sentence ending with one (terminal double-click grabs trailing punctuation).
 
