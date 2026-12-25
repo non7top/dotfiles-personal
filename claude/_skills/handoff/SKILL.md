@@ -1,24 +1,29 @@
 ---
 name: handoff
-description: Write HANDOFF.md at the repo root so the next session can resume cold. Use when the user says "handoff", "write the handoff", "update the handoff", "wrap up this session", or is closing out or pausing work. Not for reading a handoff; that is `recall`.
+description: Write a session handoff file in .handoff/ and update the project handoff HANDOFF.md, so the next session can resume cold. Use when the user says "handoff", "write the handoff", "update the handoff", "wrap up this session", or is closing out or pausing work. Not for reading a handoff; that is `recall`.
 ---
 
 # Handoff
 
-The next session starts with zero memory of this one. HANDOFF.md carries only what git and the code cannot: dead ends, decisions, and the next step. Point at commits, paths and issues instead of restating them.
+The next session starts with zero memory of this one. A handoff carries only what git and the code cannot: dead ends, decisions, and the next step. Point at commits, paths and issues instead of restating them.
+
+There are two layers, both at the repo root:
+
+- **Session**: `.handoff/<name>.md`, a new file for every handoff, about this session only. `<name>` comes from `date +%F-%H%M%S`, so names sort by age. Never overwrite or edit an earlier one.
+- **Project**: `HANDOFF.md`, one file about the project as a whole, updated in place. It holds what outlives a session.
 
 ## 1. Ground truth first
 
 Run these before writing; never paraphrase them from memory:
 
-- `git log --oneline` since the previous handoff's stamped commit (or the last ~10 if none)
+- `git log --oneline` since the previous session handoff's stamped commit (or the last ~10 if none)
 - `git status --short`, `git branch --show-current`, `git rev-parse --short HEAD`
 - whether HEAD is ahead of its upstream
-- the existing `HANDOFF.md`, to carry forward what is still open
+- `HANDOFF.md` and the newest file in `.handoff/`, to carry forward what is still open
 
 No commits, detached HEAD or no previous file: say so in the file. Don't invent history.
 
-## 2. Write `HANDOFF.md` at the repo root
+## 2. Write the session handoff
 
 First line is the stamp the SessionStart hook and `recall` read:
 
@@ -37,13 +42,13 @@ Then these sections, in order, each only as long as it needs to be:
 
 Match the project's commit-message voice. No secrets, tokens or private URLs. No file dumps; give `path:line`.
 
-## 3. Keep it out of git
+## 3. Update the project handoff
 
-It is rewritten every session. Ensure `HANDOFF.md` is listed in `.git/info/exclude` (local, so no repo gets a `.gitignore` change); append it if missing.
+Merge into `HANDOFF.md` only what a session weeks from now still needs: the project's goal and direction, work spanning sessions, standing decisions and dead ends that still hold. Remove what is finished or no longer true. Create the file if missing; leave it untouched if nothing project-wide changed.
 
-## 4. Prune
+## 4. Keep them out of git
 
-On rewrite, drop everything from earlier sessions that is done and no longer load-bearing. A handoff that only grows becomes noise.
+Handoffs are local notes. Ensure `.handoff/` and `HANDOFF.md` are listed in `.git/info/exclude` (local, so no repo gets a `.gitignore` change); append what is missing.
 
 ## Gotchas
 
