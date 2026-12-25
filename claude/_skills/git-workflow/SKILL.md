@@ -44,7 +44,7 @@ Before triggering a real `workflow_dispatch` or other run on a workflow just wri
 
 ### act wipes a bind-mounted tree
 
-Observed once: `act workflow_dispatch -C <repo> --bind` on a workflow whose `actions/checkout` step set `ref:` and `fetch-depth: 0` ran the real checkout, logged `Deleting the contents of '<repo>'` and removed the whole working tree, the old `.git` (all commits) and uncommitted work, then left a root-owned `.git` with `origin` set to `nektos/act` and no objects. A default-input checkout in another job of the same repo was a no-op, so which steps are safe is not predictable.
+`act --bind` can delete the mounted tree: an `actions/checkout` step with `ref:` and `fetch-depth: 0` has removed the working tree, `.git` and uncommitted work, leaving a root-owned `.git` with no objects. Which checkout steps are safe is not predictable.
 
 - Commit or `git stash -u` before any act run, so a second copy exists.
 - Run act on a throwaway copy, never on the real tree: `git clone --no-hardlinks <repo> /tmp/claude-<project>-act`, then `act -C /tmp/claude-<project>-act --bind ...`. Jobs that run `docker compose` with `.:/app` need `--bind` so the host path resolves; on the copy that is harmless. Remove the copy and any `act-*` containers you started when done (`docker rm -fv`, only your own).
