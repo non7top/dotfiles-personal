@@ -1,0 +1,6 @@
+[Unit]
+Description=Prune unused Docker objects, keeping pinned images
+
+[Service]
+Type=oneshot
+ExecStart=%h/.bin/docker-clean -f

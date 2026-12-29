@@ -1,0 +1,10 @@
+[Unit]
+Description=Run docker-clean daily
+
+[Timer]
+OnCalendar=daily
+# a machine that was off at midnight runs it at the next boot
+Persistent=true
+
+[Install]
+WantedBy=timers.target
