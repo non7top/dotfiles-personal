@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Fake gh for hook tests. State comes from the per-test dir $GH_STUB_DIR (see helpers.bash):
-#   prs.json      array of {number, headRefName, state, repo, owner}; state is OPEN, CLOSED or MERGED,
-#                 repo is the base repo (empty: any), owner the head repo's owner
+#   prs.json      array of {number, headRefName, state, repo, owner, base}; state is OPEN, CLOSED or MERGED,
+#                 repo is the base repo (empty: any), owner the head repo's owner, base the target branch
 #   parent        OWNER/NAME that `gh repo view` reports as the parent (default: not a fork)
+#   default       default branch that `gh repo view` reports (default: master)
 #   auth_rc       exit code for `gh auth status` (default 0)
 #   pr_list_rc    exit code for `gh pr list`, e.g. 1 to simulate an API/network failure (default 0)
 # Every call is appended to $STUB_LOG_DIR/gh.log. Anything not implemented exits 99 on purpose, so a
@@ -15,9 +16,13 @@ if [[ "${1:-} ${2:-}" == "auth status" ]]; then
     exit "$(cat "$GH_STUB_DIR/auth_rc" 2>/dev/null || echo 0)"
 fi
 
-if [[ "${1:-} ${2:-}" == "repo view" && "${4:-} ${5:-} ${6:-}" == "--json parent --jq" ]]; then
+if [[ "${1:-} ${2:-}" == "repo view" && "${4:-} ${6:-}" == "--json --jq" ]]; then
     parent=$(cat "$GH_STUB_DIR/parent" 2>/dev/null || true)
-    jq -cn --arg p "$parent" '{parent: (if $p == "" then null else ($p | split("/") | {owner: {login: .[0]}, name: .[1]}) end)}' |
+    # only the fork has a parent
+    [[ $3 != "$parent" ]] || parent=""
+    default=$(cat "$GH_STUB_DIR/default" 2>/dev/null || echo master)
+    jq -cn --arg p "$parent" --arg d "$default" '{defaultBranchRef: {name: $d},
+        parent: (if $p == "" then null else ($p | split("/") | {owner: {login: .[0]}, name: .[1]}) end)}' |
         jq -r "$7"
     exit 0
 fi
@@ -54,7 +59,7 @@ result=$(jq -c --arg head "$head" --arg state "$state" --arg fields "$fields" --
             or ($state == "open" and .state == "OPEN")
             or ($state == "closed" and (.state == "CLOSED" or .state == "MERGED"))
             or ($state == "merged" and .state == "MERGED"))))
-    | map(. + {headRepositoryOwner: {login: (.owner // "")}})
+    | map(. + {headRepositoryOwner: {login: (.owner // "")}, baseRefName: (.base // "master")})
     | map(if $fields == "" then . else with_entries(select(.key as $k | ($fields | split(",") | index($k)))) end)
 ' "$GH_STUB_DIR/prs.json")
 

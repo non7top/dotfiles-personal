@@ -55,13 +55,17 @@ mutate "push hook: branch refs skip widened to tags" $PB 's|refs/heads/\*|refs/*
 mutate "push hook: other remotes checked in origin's repo" $PB 's/^    explicit=1/    explicit=""/'       block-closed-pr-push.bats
 mutate "lib: repo argument ignored"                 $LIB 's#gh pr list ${repo:+-R "$repo"} #gh pr list #'  block-closed-pr-push.bats
 mutate "lib: open PR no longer lifts the block"     $LIB 's/&& return 0$/\&\& true/'                       block-closed-pr-push.bats
-mutate "lib: open PR head owner ignored"           $LIB 's|grep -ixF -- "${path%/\*}"|grep ""|'          block-closed-pr-push.bats
-mutate "lib: parent repo not checked"              $LIB 's/ ${parent:+"$prefix$parent"}//'                 block-closed-pr-push.bats
-mutate "lib: gitlab parent not checked"            $LIB 's/in "$path" ${parent:+"$parent"}; do/in "$path"; do/'     closed-pr-forges.bats
-mutate "lib: gitlab source project ignored"        $LIB 's/.source_project_id == $id and //'                        closed-pr-forges.bats
+mutate "lib: open PR head owner ignored"           $LIB 's|tolower($1) == tolower(o) ||'                     block-closed-pr-push.bats
+mutate "lib: parent repo not checked"              $LIB '/^live_pr()/,/^}/s/ ${parent:+"$parent"}//'          block-closed-pr-push.bats
+mutate "lib: gitlab parent not checked"            $LIB '/^gitlab_parent()/,/^}/s/path_with_namespace/nothing/' closed-pr-forges.bats
+mutate "lib: gitlab source project ignored"        $LIB 's/.source_project_id == $id/true/'                               closed-pr-forges.bats
 mutate "lib: forgejo deleted branch missed"        $LIB 's/.head.label == $b or //'                                 closed-pr-forges.bats
 mutate "lib: forgejo head owner ignored"           $LIB 's/== ($o | ascii_downcase))/!= "")/'                       closed-pr-forges.bats
 mutate "lib: forgejo first page only"              $LIB 's/page=$((page + 1))/return 0/'                            closed-pr-forges.bats
+mutate "lib: open PR into a dead end counts"       $LIB 's/dead_end "$target" "$base" "$seen" || return 0/return 0/' block-closed-pr-push.bats
+mutate "lib: any base with a closed PR is dead"    $LIB 's/! live_pr "$repo" "$branch" "$seen" >\/dev\/null/true/' block-closed-pr-push.bats
+mutate "lib: default branch can be a dead end"     $LIB '/"${forge}_default" "$repo"/d'              block-closed-pr-push.bats
+mutate "lib: target cycle counts as live"          $LIB '/seen != /s/return 0/return 1/'             block-closed-pr-push.bats
 mutate "commit hook: origin URL not passed"        $CB  's|"Commit" .*|"Commit" ""|'                        closed-pr-forges.bats
 mutate "pre-push dispatcher: script failure ignored" pre-push 's|"\$file" "\$@" < "\$refs" \|\| ret=1|"$file" "$@" < "$refs" \|\| true|' dispatchers.bats
 mutate "pre-push dispatcher: no stdin replay to scripts" pre-push 's|"\$file" "\$@" < "\$refs"|"$file" "$@" < /dev/null|'   dispatchers.bats

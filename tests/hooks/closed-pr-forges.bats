@@ -84,6 +84,24 @@ CB=https://codeberg.org/me/app.git
     assert_output --partial "'glab' not found"
 }
 
+@test "gitlab: open MR into a merged branch does not lift the block" {
+    glab_project me/app 7
+    glab_mr me/app fix/x merged 7
+    glab_mr me/app fix/x opened 7 feat/base
+    glab_mr me/app feat/base merged 7
+    push_to git@gitlab.com:me/app.git
+    assert_failure 1
+    assert_output --partial "targets 'feat/base'"
+}
+
+@test "gitlab: open MR into a live branch: allowed" {
+    glab_project me/app 7
+    glab_mr me/app fix/x merged 7
+    glab_mr me/app fix/x opened 7 feat/base
+    push_to git@gitlab.com:me/app.git
+    assert_success
+}
+
 # -- Codeberg -----------------------------------------------------------------------------------
 
 @test "codeberg: merged PR blocks even after the branch was deleted" {
@@ -134,6 +152,26 @@ CB=https://codeberg.org/me/app.git
     push_to $CB
     assert_success
     assert_output --partial "'cb' query failed; skipping"
+}
+
+@test "codeberg: open PR into a merged branch does not lift the block" {
+    cb_repo me/app
+    cb_pr me/app fix/x merged me
+    cb_pr me/app fix/x open me - feat/base
+    cb_pr me/app feat/base merged me
+    push_to $CB
+    assert_failure 1
+    assert_output --partial "targets 'feat/base'"
+}
+
+@test "codeberg: one of two open PRs leads somewhere: allowed" {
+    cb_repo me/app
+    cb_pr me/app fix/x merged me
+    cb_pr me/app fix/x open me - feat/base
+    cb_pr me/app fix/x open me
+    cb_pr me/app feat/base merged me
+    push_to $CB
+    assert_success
 }
 
 # -- through the commit hook --------------------------------------------------------------------

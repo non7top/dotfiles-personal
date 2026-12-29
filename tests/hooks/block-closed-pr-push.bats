@@ -210,3 +210,82 @@ fork_push() { REMOTE_URL=git@github.com:me/fork.git push_hook origin "$(branch_l
     push_hook origin "$(branch_line "$MERGED_BR")"
     assert_success
 }
+
+# -- the open PR's target branch ------------------------------------------------------------------
+
+# stacked <target>: fix/x has a merged PR and an open one into <target>, all in me/app
+stacked() {
+    git remote set-url --push origin git@github.com:me/app.git
+    gh_stub_pr fix/x MERGED me/app me
+    gh_stub_pr fix/x OPEN me/app me "$1"
+}
+
+push_x() {
+    run "$HOOKS/pre-push.d/block-closed-pr-push" origin git@github.com:me/app.git \
+        <<<"refs/heads/fix/x $SHA refs/heads/fix/x $ZERO"
+}
+
+@test "open PR into a merged branch does not lift the block" {
+    stacked feat/base
+    gh_stub_pr feat/base MERGED me/app me
+    push_x
+    assert_failure 1
+    assert_output --partial "targets 'feat/base', which is merged or closed"
+}
+
+@test "open PR into a branch that still has its own open PR: allowed" {
+    stacked feat/base
+    gh_stub_pr feat/base MERGED me/app me
+    gh_stub_pr feat/base OPEN me/app me
+    push_x
+    assert_success
+}
+
+@test "open PR into a branch with no PR at all: allowed" {
+    stacked release/1
+    push_x
+    assert_success
+}
+
+@test "a stranger's merged PR from a same-named branch does not make the target dead" {
+    stacked feat/base
+    gh_stub_pr feat/base MERGED me/app stranger
+    push_x
+    assert_success
+}
+
+@test "a dead end two levels down blocks" {
+    stacked feat/b
+    gh_stub_pr feat/b MERGED me/app me
+    gh_stub_pr feat/b OPEN me/app me feat/a
+    gh_stub_pr feat/a CLOSED me/app me
+    push_x
+    assert_failure 1
+}
+
+@test "open PRs that only target each other block" {
+    stacked feat/b
+    gh_stub_pr feat/b MERGED me/app me
+    gh_stub_pr feat/b OPEN me/app me fix/x
+    push_x
+    assert_failure 1
+}
+
+@test "the default branch is never a dead end, whatever it is called" {
+    stacked trunk
+    gh_stub_default trunk
+    gh_stub_pr trunk MERGED me/app me
+    push_x
+    assert_success
+}
+
+@test "a parent's open PR into the parent's merged branch does not lift the block" {
+    stacked x
+    jq 'map(select(.state != "OPEN"))' "$GH_STUB_DIR/prs.json" > "$T/prs.json"
+    mv "$T/prs.json" "$GH_STUB_DIR/prs.json"
+    gh_stub_parent up/app
+    gh_stub_pr fix/x OPEN up/app me feat/up
+    gh_stub_pr feat/up MERGED up/app up
+    push_x
+    assert_failure 1
+}
