@@ -57,6 +57,7 @@ declared per test with the ``gh_stub_*`` helpers.
 :``dispatchers.bats``: the pre-commit, commit-msg and pre-push dispatchers, against fake ``.d`` scripts
 :``wrappers.bats``: the generated pre-commit framework wrappers
 :``block-closed-pr-branch.bats``, ``block-closed-pr-push.bats``: the closed-PR hooks and their shared check
+:``closed-pr-forges.bats``: that check on GitLab (``glab``) and Codeberg (``cb``) remotes
 :``protect-default.bats``, ``run-local-hook.bats``, ``terraform-docs.bats``, ``lfs-stubs.bats``, ``check-committer.bats``: one file per remaining hook
 :``global-config.bats``: ``_git/.pre-commit-config.yaml``, run through the real texthooks fixer: every Unicode dash becomes a single hyphen
 

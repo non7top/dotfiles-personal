@@ -40,5 +40,4 @@ if [[ "$UPSTREAM_REMOTE" != "." && "$UPSTREAM_MERGE" == "refs/heads/$CURRENT_BRA
     fi
 fi
 
-head_repo=$(remote_repo "$(git remote get-url --push origin 2>/dev/null || true)" || true)
-closed_pr_check "$CURRENT_BRANCH" "Commit" "" "$head_repo"
+closed_pr_check "$CURRENT_BRANCH" "Commit" "$(git remote get-url --push origin 2>/dev/null || true)"
