@@ -18,6 +18,9 @@
 #   -f  also remove worktrees holding non-regenerable ignored files
 #   -r  also delete merged and squash-merged branches on origin
 
+# remote_parts, forge_of and the glab/cb query helpers are shared with the closed-PR hooks
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../_git/hooks/lib/closed-pr-check.sh"
+
 DRY_RUN=0
 FORCE=0
 REMOTE_DELETE=0
@@ -116,6 +119,68 @@ function is_gh_pr_merged() {
   [[ $pr_sha == "$head_sha" ]]
 }
 
+function is_glab_mr_merged() {
+  local branch=$1 FORGE_HOST=$2 path=$3 sha repo parent
+  command -v glab &>/dev/null || return 1
+  sha=$(git rev-parse "$branch" 2>/dev/null) || return 1
+  parent=$(gitlab_parent "$path")
+  for repo in "$path" $parent; do
+    gitlab_api "projects/$(urlencode "$repo")/merge_requests?state=merged&source_branch=$(urlencode "$branch")&per_page=100" \
+      '.[].sha' | grep -qxF "$sha" && return 0
+  done
+  return 1
+}
+
+# cb gives JSON; fj is the fallback and only has text output
+function forgejo_fork_parent() {
+  local host=$1 path=$2 json
+  if command -v cb &>/dev/null && json=$(cb api GET "/repos/$path" 2>/dev/null); then
+    jq -r '.parent.full_name // empty' <<< "$json"
+  elif command -v fj &>/dev/null; then
+    fj -H "$host" repo view "$path" 2>/dev/null | sed -n 's/^Fork of //p'
+  fi
+}
+
+function forgejo_pr_is_merged() {
+  local host=$1 repo=$2 number=$3 json
+  if command -v cb &>/dev/null && json=$(cb api GET "/repos/$repo/pulls/$number" 2>/dev/null); then
+    [[ $(jq -r .merged <<< "$json") == true ]]
+  else
+    command -v fj &>/dev/null || return 1
+    # second line: "By <user> <dash> Merged <dash> +1 -0"
+    fj -H "$host" pr view "$repo#$number" 2>/dev/null | sed -n 2p | grep -q '^By [^ ]* [^ ]* Merged '
+  fi
+}
+
+# Forgejo cannot search PRs by head branch, so find them by head commit in refs/pull/
+function is_forgejo_pr_merged() {
+  local branch=$1 host=$2 path=$3 url=$4 sha repo parent number
+  command -v cb &>/dev/null || command -v fj &>/dev/null || return 1
+  sha=$(git rev-parse "$branch" 2>/dev/null) || return 1
+  parent=$(forgejo_fork_parent "$host" "$path")
+  for repo in "$path" $parent; do
+    while read -r number; do
+      forgejo_pr_is_merged "$host" "$repo" "$number" && return 0
+    done < <(git ls-remote "${url%"$path"*}$repo" 'refs/pull/*/head' 2>/dev/null |
+      awk -v sha="$sha" '$1 == sha { split($2, ref, "/"); print ref[3] }')
+  done
+  return 1
+}
+
+# Checks origin's forge for a merged PR/MR with the same head SHA as $branch
+function is_pr_merged() {
+  local branch=$1 url parts host path
+  url=$(git remote get-url origin 2>/dev/null)
+  if parts=$(remote_parts "$url"); then
+    read -r host path <<< "$parts"
+    case $(forge_of "$host") in
+      gitlab) is_glab_mr_merged "$branch" "$host" "$path"; return ;;
+      forgejo) is_forgejo_pr_merged "$branch" "$host" "$path" "$url"; return ;;
+    esac
+  fi
+  is_gh_pr_merged "$branch"
+}
+
 # Checks if $branch is an ancestor of another remote branch on origin
 function merged_into_remote_branch() {
   local branch=$1 default=${2:-$(git sd)} remote_ref remote_name
@@ -152,7 +217,7 @@ function branch_skip_reason() {
 # $1=ref $2=base
 function is_branch_merged() {
   local ref=$1 base=${2:-$(git sd)}
-  git merge-base --is-ancestor "$ref" "$base" || is_squash_merged "$ref" "$base" || is_cherry_merged "$ref" "$base" || is_gh_pr_merged "$ref"
+  git merge-base --is-ancestor "$ref" "$base" || is_squash_merged "$ref" "$base" || is_cherry_merged "$ref" "$base" || is_pr_merged "$ref"
 }
 
 # A mid-rebase worktree looks detached at an old, "merged" commit
@@ -254,7 +319,7 @@ function git_remove_squash_merged_local_branch() {
   fi
   while read -r branch; do
     [[ $branch == "$default" || -n ${REPORTED[$branch]} ]] && continue
-    if is_squash_merged "$branch" "$base" || is_cherry_merged "$branch" "$base" || is_gh_pr_merged "$branch"; then
+    if is_squash_merged "$branch" "$base" || is_cherry_merged "$branch" "$base" || is_pr_merged "$branch"; then
       if wt=$(branch_worktree "$branch") && [[ -n $wt ]]; then
         say_skip "Skip branch $branch: checked out in $wt"; REPORTED[$branch]=1
       else

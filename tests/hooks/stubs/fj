@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Fake fj: only `fj -H HOST pr view OWNER/NAME#N` and `fj -H HOST repo view OWNER/NAME`.
+# Data in $GH_STUB_DIR: fj/<owner>_<repo>_<n> (a PR), fj/<owner>_<repo> (a repo)
+set -euo pipefail
+echo "$*" >> "$STUB_LOG_DIR/fj.log"
+[[ "${1:-}" == "-H" && ("${3:-} ${4:-}" == "pr view" || "${3:-} ${4:-}" == "repo view") ]] ||
+    { echo "fj stub: unsupported call: $*" >&2; exit 99; }
+name=${5/\//_}
+exec cat "$GH_STUB_DIR/fj/${name/\#/_}"
