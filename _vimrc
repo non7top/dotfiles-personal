@@ -112,7 +112,7 @@ au BufRead,BufNewFile *.c,*.h match BadWhitespace /\s\+$/
 " Wrap text after a certain number of characters
 " Python: 79
 " C: 79
-au BufRead,BufNewFile *.py,*.pyw,*.c,*.h,*.wsgi setlocal textwidth=179
+au BufRead,BufNewFile *.py,*.pyw,*.c,*.h,*.wsgi setlocal textwidth=79
 
 " Turn off settings in 'formatoptions' relating to comment formatting.
 " - c : do not automatically insert the comment leader when wrapping based on
@@ -155,7 +155,7 @@ let python_highlight_all=1
 autocmd BufRead *.py setlocal smartindent cinwords=if,elif,else,for,while,try,except,finally,def,class
 au BufRead,BufNewFile *.py,*.pyw,*.wsgi set syntax=python
 autocmd BufReadPost *.tpl :e ++enc=cp1251
-autocmd BufWritePre *.tpl :set fileencoding=cp1251
+autocmd BufWritePre *.tpl :setlocal fileencoding=cp1251
 au BufRead,BufNewFile *.tpl set filetype=smarty
 "set autoindent
 "set expandtab
@@ -199,9 +199,6 @@ nmap <F6> :set syntax=whitespace<CR>
 nmap <F7> :set wrap!<CR>
 
 nmap <F8> :%!iconv -f utf-8 -t ascii//translit<CR>
-
-" auto convert fancy unicode characters
-:autocmd BufWritePost <buffer> !iconv -f utf-8 -t ascii//translit %
 
 "set laststatus=2 "show the status line
 "set statusline=%-10.3n "buffer number
@@ -303,7 +300,7 @@ set shiftwidth=4
 " On pressing tab, insert 4 spaces
 set expandtab
 
-autocmd FileType sh,shell set tabstop=4|set shiftwidth=4|set expandtab
+autocmd FileType sh,shell setlocal tabstop=4 shiftwidth=4 expandtab
 
 " https://stackoverflow.com/a/15459337
 function ExtendedHome()
