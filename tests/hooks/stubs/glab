@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Fake glab: only `glab api --hostname H <endpoint> --jq EXPR`. Data in $GH_STUB_DIR:
+#   glab/<encoded project path>.json       the project
+#   glab/<encoded project path>.mrs.json   its merge requests
+set -euo pipefail
+echo "$*" >> "$STUB_LOG_DIR/glab.log"
+[[ "${1:-} ${2:-}" == "api --hostname" && "${5:-}" == "--jq" ]] || { echo "glab stub: unsupported call: $*" >&2; exit 99; }
+endpoint=${4#projects/}
+if [[ $endpoint != */merge_requests* ]]; then
+    exec jq -r "$6" "$GH_STUB_DIR/glab/$endpoint.json"
+fi
+file=$GH_STUB_DIR/glab/${endpoint%%/*}.mrs.json
+[[ -f $file ]] || file=<(echo '[]')
+query=${endpoint#*\?}
+branch="" state=all
+IFS='&' read -ra pairs <<<"$query"
+for pair in "${pairs[@]}"; do
+    case $pair in
+        source_branch=*) branch=${pair#*=}; branch=$(printf '%b' "${branch//%/\\x}") ;;
+        state=*) state=${pair#*=} ;;
+    esac
+done
+jq -c --arg b "$branch" --arg s "$state" 'map(select(.source_branch == $b and ($s == "all" or .state == $s)))' "$file" |
+    jq -r "$6"

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Fake cb: only `cb api GET <path>`. Data in $GH_STUB_DIR:
+#   cb/<owner>_<repo>.json         the repo
+#   cb/<owner>_<repo>.pulls.json   its pull requests, served two per page
+set -euo pipefail
+echo "$*" >> "$STUB_LOG_DIR/cb.log"
+[[ "${1:-} ${2:-}" == "api GET" ]] || { echo "cb stub: unsupported call: $*" >&2; exit 99; }
+path=${3#/repos/}
+query=""
+[[ $path == *\?* ]] && query=${path#*\?} path=${path%%\?*}
+name=${path%/pulls}
+name=$GH_STUB_DIR/cb/${name/\//_}
+if [[ $path != */pulls ]]; then
+    exec cat "$name.json"
+fi
+[[ -f $name.json ]] || { echo "404" >&2; exit 1; }
+file=$name.pulls.json
+[[ -f $file ]] || file=<(echo '[]')
+state=${query#state=} state=${state%%&*}
+page=${query##*page=}
+jq -c --arg s "$state" --argjson p "$page" 'map(select(.state == $s)) | .[($p - 1) * 2 : $p * 2]' "$file"

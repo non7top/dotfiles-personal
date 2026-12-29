@@ -37,17 +37,56 @@ common_setup() {
 
 # -- gh scenario ------------------------------------------------------------------------------
 
-# gh_stub_pr <head branch> <OPEN|CLOSED|MERGED> [number]: a PR exists for that head branch
+# gh_stub_pr <head branch> <OPEN|CLOSED|MERGED> [base repo] [head owner] [target branch]: a PR exists for that head branch
 gh_stub_pr() {
-    local n=${3:-$(( $(jq length "$GH_STUB_DIR/prs.json") + 1 ))}
-    jq --arg h "$1" --arg s "$2" --argjson n "$n" \
-        '. + [{number: $n, headRefName: $h, state: $s}]' \
+    local n=$(( $(jq length "$GH_STUB_DIR/prs.json") + 1 ))
+    jq --arg h "$1" --arg s "$2" --argjson n "$n" --arg r "${3:-}" --arg o "${4:-}" --arg b "${5:-master}" \
+        '. + [{number: $n, headRefName: $h, state: $s, repo: $r, owner: $o, base: $b}]' \
         "$GH_STUB_DIR/prs.json" > "$GH_STUB_DIR/prs.tmp"
     mv "$GH_STUB_DIR/prs.tmp" "$GH_STUB_DIR/prs.json"
 }
 gh_stub_auth_rc()    { echo "$1" > "$GH_STUB_DIR/auth_rc"; }
 gh_stub_pr_list_rc() { echo "$1" > "$GH_STUB_DIR/pr_list_rc"; }
+gh_stub_parent()     { echo "$1" > "$GH_STUB_DIR/parent"; }
+gh_stub_default()    { echo "$1" > "$GH_STUB_DIR/default"; }
 gh_stub_absent()     { rm -f "$T/bin/gh"; }
+
+# -- glab / cb scenario -----------------------------------------------------------------------
+
+# add_json <file> <object>: append to a JSON array file
+add_json() {
+    mkdir -p "$(dirname "$1")"
+    [[ -f $1 ]] || echo '[]' > "$1"
+    jq --argjson o "$2" '. + [$o]' "$1" > "$1.tmp"
+    mv "$1.tmp" "$1"
+}
+# glab_project <group/name> <id> [parent path]
+glab_project() {
+    mkdir -p "$GH_STUB_DIR/glab"
+    jq -n --argjson i "$2" --arg p "${3:-}" \
+        '{id: $i, default_branch: "master"} + (if $p == "" then {} else {forked_from_project: {path_with_namespace: $p}} end)' \
+        > "$GH_STUB_DIR/glab/${1//\//%2F}.json"
+}
+# glab_mr <target path> <source branch> <opened|closed|merged> <source project id> [target branch]
+glab_mr() {
+    add_json "$GH_STUB_DIR/glab/${1//\//%2F}.mrs.json" \
+        "{\"source_branch\":\"$2\",\"state\":\"$3\",\"source_project_id\":$4,\"target_branch\":\"${5:-master}\"}"
+}
+# cb_repo <owner/name> [parent]
+cb_repo() {
+    mkdir -p "$GH_STUB_DIR/cb"
+    jq -n --arg p "${2:-}" '{default_branch: "master", parent: (if $p == "" then null else {full_name: $p} end)}' \
+        > "$GH_STUB_DIR/cb/${1/\//_}.json"
+}
+# cb_pr <base repo> <branch> <open|merged|closed> <head owner> [deleted or -] [target branch]
+cb_pr() {
+    local state=closed merged=false ref=$2
+    [[ $3 == open ]] && state=open
+    [[ $3 == merged ]] && merged=true
+    [[ ${5:-} == deleted ]] && ref=refs/pull/1/head
+    add_json "$GH_STUB_DIR/cb/${1/\//_}.pulls.json" \
+        "{\"state\":\"$state\",\"merged\":$merged,\"base\":{\"ref\":\"${6:-master}\"},\"head\":{\"ref\":\"$ref\",\"label\":\"$2\",\"repo\":{\"owner\":{\"login\":\"$4\"}}}}"
+}
 
 gh_calls() { cat "$STUB_LOG_DIR/gh.log" 2>/dev/null || true; }
 

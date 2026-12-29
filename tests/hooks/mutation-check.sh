@@ -41,19 +41,32 @@ mutate "commit hook: skip PR check for non-own upstream" $CB 's|^closed_pr_check
 mutate "commit hook: default-branch skip widened"   $CB  's|"develop"|"develop" \|\| "$CURRENT_BRANCH" == "release"|;s|"\$CURRENT_BRANCH" == "develop"|"$CURRENT_BRANCH" == "develop" \|\| "$CURRENT_BRANCH" != ""|' block-closed-pr-branch.bats
 mutate "lib: query open PRs instead of closed"      $LIB 's|--state closed|--state open|'                              block-closed-pr-branch.bats
 mutate "lib: query all PRs (blocks open ones)"      $LIB 's|--state closed|--state all|'                               block-closed-pr-branch.bats
-mutate "lib: MERGED no longer blocks"               $LIB 's/ || "\$pr_state" == "MERGED"//'                            block-closed-pr-branch.bats
-mutate "lib: CLOSED no longer blocks"               $LIB 's/"\$pr_state" == "CLOSED" || //'                            block-closed-pr-branch.bats
+mutate "lib: MERGED no longer blocks"               $LIB 's/ || "\$state" == "MERGED"//'                            block-closed-pr-branch.bats
+mutate "lib: CLOSED no longer blocks"               $LIB 's/"\$state" == "CLOSED" || //'                            block-closed-pr-branch.bats
 mutate "lib: block returns success"                 $LIB 's|        return 1|        return 0|'                         block-closed-pr-branch.bats
 mutate "lib: not --head branch"                     $LIB 's|--head "\$branch"|--head "x"|'                             block-closed-pr-push.bats
-mutate "lib: gh failure becomes a block"            $LIB 's/ || true)/)/'                                              block-closed-pr-branch.bats
-mutate "push hook: never blocks"                    $PB  's|closed_pr_check "\$branch" "Push" "\$repo" \|\| ret=1|true|'        block-closed-pr-push.bats
+mutate "lib: query failure becomes a block"         $LIB '/query failed; skipping/{n;s/return 0/return 1/}'        block-closed-pr-branch.bats
+mutate "push hook: never blocks"                    $PB  's|closed_pr_check "\$branch" "Push" .* \|\| ret=1|true|'        block-closed-pr-push.bats
 mutate "push hook: exits before checking"           $PB  's|^set -euo pipefail|exit 0|'                                block-closed-pr-push.bats
-mutate "push hook: only the last ref decides"       $PB  's#closed_pr_check "\$branch" "Push" "\$repo" || ret=1#closed_pr_check "$branch" "Push" "$repo" \&\& ret=0 || ret=1#' block-closed-pr-push.bats
+mutate "push hook: only the last ref decides"       $PB  's#\(closed_pr_check "\$branch" "Push" .*\) || ret=1#\1 \&\& ret=0 || ret=1#' block-closed-pr-push.bats
 mutate "push hook: deletions are blocked"           $PB  's|\[\[ "\$local_sha" =~ \^0+\$ \]\] && continue|true|'       block-closed-pr-push.bats
 mutate "push hook: default branches checked"        $PB  's|\[\[ "\$branch" == "main".*|true|'                         block-closed-pr-push.bats
 mutate "push hook: branch refs skip widened to tags" $PB 's|refs/heads/\*|refs/*|'                                     block-closed-pr-push.bats
-mutate "push hook: other remotes checked in origin's repo" $PB 's#repo=\$(remote_repo "\${2:-}") || exit 0#repo=""#' block-closed-pr-push.bats
-mutate "lib: repo argument ignored"                 $LIB 's#\${repo:+-R "\$repo"} ##'                                  block-closed-pr-push.bats
+mutate "push hook: other remotes checked in origin's repo" $PB 's/^    explicit=1/    explicit=""/'       block-closed-pr-push.bats
+mutate "lib: repo argument ignored"                 $LIB 's#gh pr list ${repo:+-R "$repo"} #gh pr list #'  block-closed-pr-push.bats
+mutate "lib: open PR no longer lifts the block"     $LIB 's/&& return 0$/\&\& true/'                       block-closed-pr-push.bats
+mutate "lib: open PR head owner ignored"           $LIB 's|tolower($1) == tolower(o) ||'                     block-closed-pr-push.bats
+mutate "lib: parent repo not checked"              $LIB '/^live_pr()/,/^}/s/ ${parent:+"$parent"}//'          block-closed-pr-push.bats
+mutate "lib: gitlab parent not checked"            $LIB '/^gitlab_parent()/,/^}/s/path_with_namespace/nothing/' closed-pr-forges.bats
+mutate "lib: gitlab source project ignored"        $LIB 's/.source_project_id == $id/true/'                               closed-pr-forges.bats
+mutate "lib: forgejo deleted branch missed"        $LIB 's/.head.label == $b or //'                                 closed-pr-forges.bats
+mutate "lib: forgejo head owner ignored"           $LIB 's/== ($o | ascii_downcase))/!= "")/'                       closed-pr-forges.bats
+mutate "lib: forgejo first page only"              $LIB 's/page=$((page + 1))/return 0/'                            closed-pr-forges.bats
+mutate "lib: open PR into a dead end counts"       $LIB 's/dead_end "$target" "$base" "$seen" || return 0/return 0/' block-closed-pr-push.bats
+mutate "lib: any base with a closed PR is dead"    $LIB 's/! live_pr "$repo" "$branch" "$seen" >\/dev\/null/true/' block-closed-pr-push.bats
+mutate "lib: default branch can be a dead end"     $LIB '/"${forge}_default" "$repo"/d'              block-closed-pr-push.bats
+mutate "lib: target cycle counts as live"          $LIB '/seen != /s/return 0/return 1/'             block-closed-pr-push.bats
+mutate "commit hook: origin URL not passed"        $CB  's|"Commit" .*|"Commit" ""|'                        closed-pr-forges.bats
 mutate "pre-push dispatcher: script failure ignored" pre-push 's|"\$file" "\$@" < "\$refs" \|\| ret=1|"$file" "$@" < "$refs" \|\| true|' dispatchers.bats
 mutate "pre-push dispatcher: no stdin replay to scripts" pre-push 's|"\$file" "\$@" < "\$refs"|"$file" "$@" < /dev/null|'   dispatchers.bats
 mutate "pre-push dispatcher: lfs failure ignored"    pre-push 's|git lfs pre-push "\$@" < "\$refs" \|\| ret=1|git lfs pre-push "$@" < "$refs" \|\| true|' dispatchers.bats

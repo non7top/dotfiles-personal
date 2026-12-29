@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Fake gh for hook tests. State comes from the per-test dir $GH_STUB_DIR (see helpers.bash):
-#   prs.json      array of {number, headRefName, state}; state is OPEN, CLOSED or MERGED
+#   prs.json      array of {number, headRefName, state, repo, owner, base}; state is OPEN, CLOSED or MERGED,
+#                 repo is the base repo (empty: any), owner the head repo's owner, base the target branch
+#   parent        OWNER/NAME that `gh repo view` reports as the parent (default: not a fork)
+#   default       default branch that `gh repo view` reports (default: master)
 #   auth_rc       exit code for `gh auth status` (default 0)
 #   pr_list_rc    exit code for `gh pr list`, e.g. 1 to simulate an API/network failure (default 0)
 # Every call is appended to $STUB_LOG_DIR/gh.log. Anything not implemented exits 99 on purpose, so a
@@ -13,16 +16,27 @@ if [[ "${1:-} ${2:-}" == "auth status" ]]; then
     exit "$(cat "$GH_STUB_DIR/auth_rc" 2>/dev/null || echo 0)"
 fi
 
+if [[ "${1:-} ${2:-}" == "repo view" && "${4:-} ${6:-}" == "--json --jq" ]]; then
+    parent=$(cat "$GH_STUB_DIR/parent" 2>/dev/null || true)
+    # only the fork has a parent
+    [[ $3 != "$parent" ]] || parent=""
+    default=$(cat "$GH_STUB_DIR/default" 2>/dev/null || echo master)
+    jq -cn --arg p "$parent" --arg d "$default" '{defaultBranchRef: {name: $d},
+        parent: (if $p == "" then null else ($p | split("/") | {owner: {login: .[0]}, name: .[1]}) end)}' |
+        jq -r "$7"
+    exit 0
+fi
+
 if [[ "${1:-} ${2:-}" != "pr list" ]]; then
     echo "gh stub: unsupported call: $*" >&2
     exit 99
 fi
 shift 2
 
-head="" state=open fields="" jq_expr=""
+head="" state=open fields="" jq_expr="" repo=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -R)      shift 2 ;;
+        -R)      repo=$2; shift 2 ;;
         --head)  head=$2; shift 2 ;;
         --state) state=$2; shift 2 ;;
         --json)  fields=$2; shift 2 ;;
@@ -38,12 +52,14 @@ if [[ "$rc" -ne 0 ]]; then
 fi
 
 # Same semantics as the real gh, checked against a merged PR: --state closed includes MERGED PRs.
-result=$(jq -c --arg head "$head" --arg state "$state" --arg fields "$fields" '
+result=$(jq -c --arg head "$head" --arg state "$state" --arg fields "$fields" --arg repo "$repo" '
     map(select(($head == "" or .headRefName == $head)
+        and ($repo == "" or (.repo // "") == "" or .repo == $repo)
         and ($state == "all"
             or ($state == "open" and .state == "OPEN")
             or ($state == "closed" and (.state == "CLOSED" or .state == "MERGED"))
             or ($state == "merged" and .state == "MERGED"))))
+    | map(. + {headRepositoryOwner: {login: (.owner // "")}, baseRefName: (.base // "master")})
     | map(if $fields == "" then . else with_entries(select(.key as $k | ($fields | split(",") | index($k)))) end)
 ' "$GH_STUB_DIR/prs.json")
 

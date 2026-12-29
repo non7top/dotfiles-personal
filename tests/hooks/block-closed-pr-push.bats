@@ -118,6 +118,49 @@ branch_line() { echo "refs/heads/${2:-local} $SHA refs/heads/$1 $ZERO40"; }
     assert_success
 }
 
+# -- an open PR for the branch lifts the block ---------------------------------------------------
+
+# fork_push <branch>: push to origin, which is me/fork on GitHub
+fork_push() { REMOTE_URL=git@github.com:me/fork.git push_hook origin "$(branch_line "$1")"; }
+
+@test "merged in the fork, open in the parent: allowed (issue 100)" {
+    gh_stub_parent up/project
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN up/project me
+    fork_push fix/x
+    assert_success
+}
+
+@test "merged and open in the same repo, not a fork: allowed, owner case ignored" {
+    gh_stub_pr again MERGED me/fork Me
+    gh_stub_pr again OPEN me/fork Me
+    fork_push again
+    assert_success
+}
+
+@test "open PR in the parent from someone else's fork of the same branch name: blocked" {
+    gh_stub_parent up/project
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN up/project stranger
+    fork_push fix/x
+    assert_failure 1
+}
+
+@test "open PR into my repo from someone else's fork: blocked" {
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN me/fork stranger
+    fork_push fix/x
+    assert_failure 1
+}
+
+@test "open PR in an unrelated repo: blocked" {
+    gh_stub_parent up/project
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN other/project me
+    fork_push fix/x
+    assert_failure 1
+}
+
 # -- scope limits (documented gaps) -----------------------------------------------------------
 
 @test "another remote: the PR is looked up in the repo named by its URL, not origin's" {
@@ -125,19 +168,19 @@ branch_line() { echo "refs/heads/${2:-local} $SHA refs/heads/$1 $ZERO40"; }
     assert_failure 1
     assert_output --partial "Push blocked: branch '$MERGED_BR' has a MERGED pull request."
     assert_gh_queried_closed_prs "$MERGED_BR"
-    grep -qF -- "-R someone/fork " <<<"$(gh_calls)"
+    grep -qF -- "-R someone/fork --head $MERGED_BR --state closed" <<<"$(gh_calls)"
 }
 
 @test "another remote with an scp-style URL" {
     REMOTE_URL=git@github.com:someone/fork.git push_hook fork "$(branch_line "$MERGED_BR")"
     assert_failure 1
-    grep -qF -- "-R someone/fork " <<<"$(gh_calls)"
+    grep -qF -- "-R someone/fork --head $MERGED_BR --state closed" <<<"$(gh_calls)"
 }
 
 @test "another remote on another host: the host is part of the repo" {
     REMOTE_URL=ssh://git@ghe.example.com:2222/team/app.git push_hook corp "$(branch_line "$MERGED_BR")"
     assert_failure 1
-    grep -qF -- "-R ghe.example.com/team/app " <<<"$(gh_calls)"
+    grep -qF -- "-R ghe.example.com/team/app --head $MERGED_BR --state closed" <<<"$(gh_calls)"
 }
 
 @test "another remote with a URL that names no repo (local path): not checked" {
@@ -166,4 +209,83 @@ branch_line() { echo "refs/heads/${2:-local} $SHA refs/heads/$1 $ZERO40"; }
     gh_stub_pr_list_rc 1
     push_hook origin "$(branch_line "$MERGED_BR")"
     assert_success
+}
+
+# -- the open PR's target branch ------------------------------------------------------------------
+
+# stacked <target>: fix/x has a merged PR and an open one into <target>, all in me/app
+stacked() {
+    git remote set-url --push origin git@github.com:me/app.git
+    gh_stub_pr fix/x MERGED me/app me
+    gh_stub_pr fix/x OPEN me/app me "$1"
+}
+
+push_x() {
+    run "$HOOKS/pre-push.d/block-closed-pr-push" origin git@github.com:me/app.git \
+        <<<"refs/heads/fix/x $SHA refs/heads/fix/x $ZERO"
+}
+
+@test "open PR into a merged branch does not lift the block" {
+    stacked feat/base
+    gh_stub_pr feat/base MERGED me/app me
+    push_x
+    assert_failure 1
+    assert_output --partial "targets 'feat/base', which is merged or closed"
+}
+
+@test "open PR into a branch that still has its own open PR: allowed" {
+    stacked feat/base
+    gh_stub_pr feat/base MERGED me/app me
+    gh_stub_pr feat/base OPEN me/app me
+    push_x
+    assert_success
+}
+
+@test "open PR into a branch with no PR at all: allowed" {
+    stacked release/1
+    push_x
+    assert_success
+}
+
+@test "a stranger's merged PR from a same-named branch does not make the target dead" {
+    stacked feat/base
+    gh_stub_pr feat/base MERGED me/app stranger
+    push_x
+    assert_success
+}
+
+@test "a dead end two levels down blocks" {
+    stacked feat/b
+    gh_stub_pr feat/b MERGED me/app me
+    gh_stub_pr feat/b OPEN me/app me feat/a
+    gh_stub_pr feat/a CLOSED me/app me
+    push_x
+    assert_failure 1
+}
+
+@test "open PRs that only target each other block" {
+    stacked feat/b
+    gh_stub_pr feat/b MERGED me/app me
+    gh_stub_pr feat/b OPEN me/app me fix/x
+    push_x
+    assert_failure 1
+}
+
+@test "the default branch is never a dead end, whatever it is called" {
+    stacked trunk
+    gh_stub_default trunk
+    gh_stub_pr trunk MERGED me/app me
+    push_x
+    assert_success
+}
+
+@test "a parent's open PR into the parent's merged branch does not lift the block" {
+    stacked x
+    jq 'map(select(.state != "OPEN"))' "$GH_STUB_DIR/prs.json" > "$T/prs.json"
+    mv "$T/prs.json" "$GH_STUB_DIR/prs.json"
+    gh_stub_parent up/app
+    gh_stub_pr fix/x OPEN up/app me feat/up
+    gh_stub_pr feat/up MERGED up/app up
+    push_x
+    assert_failure 1
 }

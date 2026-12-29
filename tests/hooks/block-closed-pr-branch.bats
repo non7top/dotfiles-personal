@@ -129,11 +129,26 @@ run_hook() { run "$HOOKS/pre-commit.d/block-closed-pr-branch"; }
     assert_output --partial "has a MERGED pull request"
 }
 
-@test "any closed PR for the name blocks, even when another PR is open" {
-    git switch -q -c reopened origin/master
-    git_nohooks push -q -u origin reopened
-    gh_stub_pr reopened MERGED
-    gh_stub_pr reopened OPEN
+# github_origin: make origin's URL name me/fork while keeping git off the network
+github_origin() {
+    git remote set-url origin https://github.com/me/fork.git
+    export GIT_ALLOW_PROTOCOL=file
+}
+
+@test "merged in the fork, open in the parent: allowed (issue 100)" {
+    git switch -q "$MERGED_BR"
+    github_origin
+    gh_stub_parent up/project
+    gh_stub_pr "$MERGED_BR" OPEN up/project me
+    run_hook
+    assert_success
+}
+
+@test "open PR in the parent from another owner does not lift the block" {
+    git switch -q "$MERGED_BR"
+    github_origin
+    gh_stub_parent up/project
+    gh_stub_pr "$MERGED_BR" OPEN up/project stranger
     run_hook
     assert_failure 1
 }
