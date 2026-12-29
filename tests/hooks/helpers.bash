@@ -37,16 +37,17 @@ common_setup() {
 
 # -- gh scenario ------------------------------------------------------------------------------
 
-# gh_stub_pr <head branch> <OPEN|CLOSED|MERGED> [number]: a PR exists for that head branch
+# gh_stub_pr <head branch> <OPEN|CLOSED|MERGED> [base repo] [head owner]: a PR exists for that head branch
 gh_stub_pr() {
-    local n=${3:-$(( $(jq length "$GH_STUB_DIR/prs.json") + 1 ))}
-    jq --arg h "$1" --arg s "$2" --argjson n "$n" \
-        '. + [{number: $n, headRefName: $h, state: $s}]' \
+    local n=$(( $(jq length "$GH_STUB_DIR/prs.json") + 1 ))
+    jq --arg h "$1" --arg s "$2" --argjson n "$n" --arg r "${3:-}" --arg o "${4:-}" \
+        '. + [{number: $n, headRefName: $h, state: $s, repo: $r, owner: $o}]' \
         "$GH_STUB_DIR/prs.json" > "$GH_STUB_DIR/prs.tmp"
     mv "$GH_STUB_DIR/prs.tmp" "$GH_STUB_DIR/prs.json"
 }
 gh_stub_auth_rc()    { echo "$1" > "$GH_STUB_DIR/auth_rc"; }
 gh_stub_pr_list_rc() { echo "$1" > "$GH_STUB_DIR/pr_list_rc"; }
+gh_stub_parent()     { echo "$1" > "$GH_STUB_DIR/parent"; }
 gh_stub_absent()     { rm -f "$T/bin/gh"; }
 
 gh_calls() { cat "$STUB_LOG_DIR/gh.log" 2>/dev/null || true; }

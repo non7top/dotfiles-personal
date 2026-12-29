@@ -118,6 +118,49 @@ branch_line() { echo "refs/heads/${2:-local} $SHA refs/heads/$1 $ZERO40"; }
     assert_success
 }
 
+# -- an open PR for the branch lifts the block ---------------------------------------------------
+
+# fork_push <branch>: push to origin, which is me/fork on GitHub
+fork_push() { REMOTE_URL=git@github.com:me/fork.git push_hook origin "$(branch_line "$1")"; }
+
+@test "merged in the fork, open in the parent: allowed (issue 100)" {
+    gh_stub_parent up/project
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN up/project me
+    fork_push fix/x
+    assert_success
+}
+
+@test "merged and open in the same repo, not a fork: allowed, owner case ignored" {
+    gh_stub_pr again MERGED me/fork Me
+    gh_stub_pr again OPEN me/fork Me
+    fork_push again
+    assert_success
+}
+
+@test "open PR in the parent from someone else's fork of the same branch name: blocked" {
+    gh_stub_parent up/project
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN up/project stranger
+    fork_push fix/x
+    assert_failure 1
+}
+
+@test "open PR into my repo from someone else's fork: blocked" {
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN me/fork stranger
+    fork_push fix/x
+    assert_failure 1
+}
+
+@test "open PR in an unrelated repo: blocked" {
+    gh_stub_parent up/project
+    gh_stub_pr fix/x MERGED me/fork me
+    gh_stub_pr fix/x OPEN other/project me
+    fork_push fix/x
+    assert_failure 1
+}
+
 # -- scope limits (documented gaps) -----------------------------------------------------------
 
 @test "another remote: the PR is looked up in the repo named by its URL, not origin's" {
@@ -125,19 +168,19 @@ branch_line() { echo "refs/heads/${2:-local} $SHA refs/heads/$1 $ZERO40"; }
     assert_failure 1
     assert_output --partial "Push blocked: branch '$MERGED_BR' has a MERGED pull request."
     assert_gh_queried_closed_prs "$MERGED_BR"
-    grep -qF -- "-R someone/fork " <<<"$(gh_calls)"
+    grep -qF -- "-R someone/fork --head $MERGED_BR --state closed" <<<"$(gh_calls)"
 }
 
 @test "another remote with an scp-style URL" {
     REMOTE_URL=git@github.com:someone/fork.git push_hook fork "$(branch_line "$MERGED_BR")"
     assert_failure 1
-    grep -qF -- "-R someone/fork " <<<"$(gh_calls)"
+    grep -qF -- "-R someone/fork --head $MERGED_BR --state closed" <<<"$(gh_calls)"
 }
 
 @test "another remote on another host: the host is part of the repo" {
     REMOTE_URL=ssh://git@ghe.example.com:2222/team/app.git push_hook corp "$(branch_line "$MERGED_BR")"
     assert_failure 1
-    grep -qF -- "-R ghe.example.com/team/app " <<<"$(gh_calls)"
+    grep -qF -- "-R ghe.example.com/team/app --head $MERGED_BR --state closed" <<<"$(gh_calls)"
 }
 
 @test "another remote with a URL that names no repo (local path): not checked" {
