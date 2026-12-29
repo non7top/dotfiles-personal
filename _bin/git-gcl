@@ -119,9 +119,12 @@ function is_gh_pr_merged() {
 # Checks if $branch is an ancestor of another remote branch on origin
 function merged_into_remote_branch() {
   local branch=$1 default=${2:-$(git sd)} remote_ref remote_name
+  # callers pass origin/<name> for remote refs; the exclusions compare short names
+  local name=${branch#origin/}
+  default=${default#origin/}
   for remote_ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/); do
     remote_name=${remote_ref#origin/}
-    [[ $remote_name == "HEAD" || $remote_name == "$default" || $remote_name == "$branch" ]] && continue
+    [[ $remote_name == "HEAD" || $remote_name == "$default" || $remote_name == "$name" ]] && continue
     if git merge-base --is-ancestor "$branch" "$remote_ref" 2>/dev/null; then
       echo "$remote_ref"
       return 0

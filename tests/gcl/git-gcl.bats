@@ -147,3 +147,16 @@ has_branch() { git show-ref --verify --quiet "refs/heads/$1"; }
     assert_output --partial "on unmerged-stash-branch (branch gone)): not merged"
     assert_output --partial "Finish checking leftover stashes"
 }
+
+@test "-r: an unmerged remote branch is skipped with the real reason, not merged into itself" {
+    git switch -q -c feat/x
+    commit_file feat-file
+    git_nohooks push -q origin feat/x
+    git switch -q master
+    commit_file master-advance
+    git_nohooks push -q origin master
+    run env NO_COLOR=1 "$GCL" -r
+    assert_success
+    assert_output --partial "Skip remote branch feat/x: not merged (ahead 1, behind 1; 1 unapplied)"
+    refute_output --partial "merged into origin/feat/x"
+}
