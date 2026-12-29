@@ -9,6 +9,13 @@ for repo in "$@"; do
   [ -d "$wf" ] || continue
   shopt -s nullglob
   for f in "$wf"/*.yml "$wf"/*.yaml; do
+    # PR builds that package an app (not release workflows) must link it from the PR.
+    if grep -qE '^ +pull_request:' "$f" && grep -qE 'make (win|pack-app)|electron-builder|assembleRelease|cargo build --release' "$f"; then
+      if ! grep -q 'upload-artifact' "$f" || ! grep -q 'artifact-url' "$f"; then
+        echo "${repo##*/}: ${f##*/}: PR build does not link the built app from the PR"
+        bad=1
+      fi
+    fi
     grep -qE 'gh release (upload|create)|action-gh-release|run: (npm run|make) publish' "$f" || continue
     name="${repo##*/}: ${f##*/}"
     gap() { echo "$name: $1"; bad=1; }

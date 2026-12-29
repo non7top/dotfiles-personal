@@ -70,7 +70,10 @@ Rules from past failures:
 `build.yml` on `pull_request` should prove the release steps will work before a release runs them:
 - **Forecast**: `non7top/release-please-forecast@v1` with `post-comment: 'false'` (needs `fetch-depth: 0`), then `git checkout <the sha checked out before>`, because the action leaves the tree on its own `preview-merge` branch. Name PR artifacts `<predicted>-rc<PR number>`, or the short sha when nothing would release.
 - **Cosign dry run** on one built file: `cosign sign-blob` then `cosign verify-blob` with `--certificate-identity-regexp "^https://github.com/<owner>/<repo>/"` and `--certificate-oidc-issuer https://token.actions.githubusercontent.com`; delete the bundle after. Needs `id-token: write`. Skip it for `github.actor == 'dependabot[bot]'`, which gets no OIDC token.
-- Upload artifacts and comment the download link on the PR.
+- **A PR build that packages an app must link it from the PR.** Building and discarding the file is a gap. Working example: `build.yml` in `non7top/promptloom`.
+  - `actions/upload-artifact@v7` with `id`, `archive: false` (no zip wrapper; one file per step, and the artifact takes the file's name, so `name:` is ignored).
+  - `gh pr comment` with `${{ steps.<id>.outputs.artifact-url }}`; the job needs `pull-requests: write`. Skip it for fork PRs, whose token is read-only.
+  - Add `edited` to the `pull_request` types: the predicted version depends on the PR title.
 - Test `release.yml` with `act` and `publish: false` where the workflow has that input.
 
 ## 5. Verify a release
