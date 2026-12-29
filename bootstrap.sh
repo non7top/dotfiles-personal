@@ -284,6 +284,16 @@ else
     success "vim-plug installed"
 fi
 
+# Daily docker-clean; skipped in CI, where there is nothing to schedule
+if [ -z "${CI:-}" ]; then
+    if bash "$SCRIPT_DIR/systemd/install.sh"; then
+        success "user timers checked"
+    else
+        skip "docker-clean timer could not be enabled" \
+             "error is directly above; retry with: ${SCRIPT_DIR}/systemd/install.sh"
+    fi
+fi
+
 # Configure Antigravity CLI (agy) settings: disable terminal sandbox and apply template
 AGY_DIR="$HOME/.gemini/antigravity-cli"
 AGY_SETTINGS="$AGY_DIR/settings.json"

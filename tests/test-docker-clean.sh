@@ -65,6 +65,24 @@ rc=$?
 grep -q 'nothing pinned' "$SCRATCH/err" && ok "missing list is reported" || bad "no message for missing list"
 grep -q '^system prune' "$SCRATCH/log" && [ "$rc" = 0 ] && ok "prune still runs" || bad "prune did not run"
 
+echo "== timer install"
+cat >"$SCRATCH/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STUB_LOG"
+[[ $2 == show-environment ]] && exit "${STUB_NO_USER_SYSTEMD:-0}"
+[[ $2 == enable ]] && exit "${STUB_ENABLE_RC:-0}"
+exit 0
+STUB
+chmod +x "$SCRATCH/bin/systemctl"
+install() { : >"$SCRATCH/log"; PATH="$SCRATCH/bin:$PATH" STUB_LOG="$SCRATCH/log" bash "$REPO/systemd/install.sh" >/dev/null; }
+install && grep -qF -- "--user link $REPO/systemd/docker-clean.service" "$SCRATCH/log" &&
+    grep -qF -- "--user enable --now $REPO/systemd/docker-clean.timer" "$SCRATCH/log" &&
+    ok "service linked and timer enabled" || bad "units not enabled: $(cat "$SCRATCH/log")"
+STUB_NO_USER_SYSTEMD=1 install && ! grep -q enable "$SCRATCH/log" && ok "no user systemd: nothing enabled, not an error" || bad "no-systemd case"
+STUB_ENABLE_RC=1 install && bad "a failed enable was swallowed" || ok "a failed enable is an error"
+grep -qx 'ExecStart=%h/.bin/docker-clean -f' "$REPO/systemd/docker-clean.service" && ok "service never prunes volumes" || bad "unexpected ExecStart"
+grep -qx 'OnCalendar=daily' "$REPO/systemd/docker-clean.timer" && ok "timer is daily" || bad "timer is not daily"
+
 echo
 echo "passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

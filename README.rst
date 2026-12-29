@@ -89,6 +89,10 @@ creates a stopped container with the label ``dotfiles.docker-pin`` for each list
 prunes with ``--filter label!=dotfiles.docker-pin``, and removes those containers again. A plain
 ``docker system prune -a`` does not know about the list and removes pinned images.
 
+A user timer (``systemd/docker-clean.timer``) runs ``docker-clean -f`` daily, without ``--volumes``.
+``bootstrap.sh`` enables it through ``systemd/install.sh``; turn it off with
+``systemctl --user disable --now docker-clean.timer``.
+
 ***
 git
 ***

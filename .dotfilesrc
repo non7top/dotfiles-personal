@@ -12,6 +12,7 @@ ignore = [
     'Dockerfile*',
     'docker-compose.yml',
     'tests',
+    'systemd',
     '*.swp',
     '*.template.json',
     'skills.json',
