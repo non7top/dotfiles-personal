@@ -1,6 +1,6 @@
 name: dotfiles-remove-bg
 x-labels: &labels
-  local.repo: non7top/dotfiles
+  local.repo: non7top/dotfiles-personal
   local.purpose: background removal
 services:
   remove-bg:
