@@ -18,6 +18,7 @@ skills, loaded on demand and pointed to from the matching section:
 :``npm-package``: new npm package and repo, first manual publish, npm trusted publisher, release.yml with provenance and no token, and ``check.sh`` to audit repos
 :``ops-safety``: remote hosts, service databases, PHP web roots
 :``remove-bg``: background removal and margin trimming with rembg in a CPU container
+:``wsl-launch-exe``: starting Windows programs from WSL and waiting until they are closed
 
 It is public: no hostnames, repo names, addresses or identifiers.
 
