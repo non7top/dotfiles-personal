@@ -18,7 +18,11 @@ services:
     ports:
       - "127.0.0.1:${MEMORY_PORT:-8000}:8000"
     volumes:
-      - data:/data
+      # fail instead of letting Docker create a root-owned directory
+      - type: bind
+        source: ${HOME}/.local/share/mcp-memory
+        target: /data
+        bind: {create_host_path: false}
       - cache:/cache
 
 networks:
@@ -26,9 +30,6 @@ networks:
     labels: {<<: *labels, local.lifecycle: disposable}
 
 volumes:
-  data:
-    name: dotfiles-memory_data-state
-    external: true
   cache:
     name: dotfiles-memory_model-cache
     labels: {<<: *labels, local.lifecycle: cache}

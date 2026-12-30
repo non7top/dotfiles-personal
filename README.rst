@@ -100,8 +100,8 @@ agent memory
 ``make memory`` starts `mcp-memory-service <https://github.com/doobidoo/mcp-memory-service>`_ in a
 container and registers it as the ``memory`` MCP server of Claude Code and Antigravity (``agy``), so
 both read and write the same database. It listens on ``127.0.0.1:8000`` (dashboard at the same
-address) and requires the key generated in ``~/.config/mcp-memory/env``. The database is the Docker
-volume ``dotfiles-memory_data-state``; ``make destroy`` does not touch it.
+address) and requires the key generated in ``~/.config/mcp-memory/env``. The database is in
+``~/.local/share/mcp-memory``, outside Docker.
 
 ***
 git

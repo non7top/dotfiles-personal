@@ -16,10 +16,7 @@ if [ ! -s "$ENV_FILE" ]; then
 fi
 key="$(sed -n 's/^MCP_API_KEY=//p' "$ENV_FILE")"
 
-docker volume inspect dotfiles-memory_data-state &>/dev/null || docker volume create \
-    --label local.repo=non7top/dotfiles-personal \
-    --label "local.purpose=shared agent memory database" \
-    --label local.lifecycle=state dotfiles-memory_data-state >/dev/null
+install -d -m 700 "$HOME/.local/share/mcp-memory"
 
 docker compose -f "$DIR/docker-compose.yml" up -d --build
 
