@@ -1,0 +1,23 @@
+name: dotfiles-remove-bg
+x-labels: &labels
+  local.repo: non7top/dotfiles-personal
+  local.purpose: background removal
+services:
+  remove-bg:
+    build: .
+    image: dotfiles-remove-bg:latest
+    labels: {<<: *labels, local.lifecycle: disposable}
+    user: "${DOCKER_UID}:${DOCKER_GID}"
+    working_dir: /work
+    volumes:
+      - type: bind
+        source: ${BGRM_DIR:?}
+        target: /work
+      - models:/models
+networks:
+  default:
+    labels: {<<: *labels, local.lifecycle: disposable}
+volumes:
+  models:
+    name: dotfiles_remove-bg-models-cache
+    labels: {<<: *labels, local.lifecycle: cache}
