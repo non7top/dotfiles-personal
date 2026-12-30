@@ -2,7 +2,7 @@ DOCKER_UID := $(shell id -u)
 DOCKER_GID := $(shell id -g)
 export DOCKER_UID DOCKER_GID
 
-.PHONY: build test test-hooks test-statusline test-env-dropins test-docker-clean test-gcl test-agent-guidance test-hooks-mutation test-bootstrap act act-clean shell destroy
+.PHONY: build test test-hooks test-statusline test-env-dropins test-docker-clean test-gcl test-agent-guidance test-hooks-mutation test-bootstrap act act-clean memory shell destroy
 
 build:
 	docker compose build
@@ -44,6 +44,9 @@ act:
 act-clean:
 	docker ps -aq --filter name=act-tests-tests- | xargs -r docker rm -f
 	docker volume ls -q --filter name=act-tests-tests- | xargs -r docker volume rm
+
+memory:
+	bash memory/setup.sh
 
 shell: build
 	docker compose run --rm test bash

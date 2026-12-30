@@ -93,6 +93,16 @@ A user timer (``systemd/docker-clean.timer``) runs ``docker-clean -f`` daily, wi
 ``bootstrap.sh`` enables it through ``systemd/install.sh``; turn it off with
 ``systemctl --user disable --now docker-clean.timer``.
 
+************
+agent memory
+************
+
+``make memory`` starts `mcp-memory-service <https://github.com/doobidoo/mcp-memory-service>`_ in a
+container and registers it as the ``memory`` MCP server of Claude Code and Antigravity (``agy``), so
+both read and write the same database. It listens on ``127.0.0.1:8000`` (dashboard at the same
+address) and requires the key generated in ``~/.config/mcp-memory/env``. The database is in
+``~/.local/share/mcp-memory``, outside Docker.
+
 ***
 git
 ***

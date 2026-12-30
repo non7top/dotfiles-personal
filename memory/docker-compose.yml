@@ -1,0 +1,36 @@
+name: dotfiles-memory
+
+x-labels: &labels
+  local.repo: non7top/dotfiles-personal
+  local.purpose: shared agent memory server
+
+services:
+  server:
+    build: .
+    image: dotfiles-memory
+    labels: {<<: *labels, local.lifecycle: disposable}
+    user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
+    restart: unless-stopped
+    mem_limit: 1g
+    env_file: ${HOME}/.config/mcp-memory/env
+    environment:
+      # all interfaces inside the container only; the host publishes on loopback
+      MCP_HTTP_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${MEMORY_PORT:-8000}:8000"
+    volumes:
+      # fail instead of letting Docker create a root-owned directory
+      - type: bind
+        source: ${HOME}/.local/share/mcp-memory
+        target: /data
+        bind: {create_host_path: false}
+      - cache:/cache
+
+networks:
+  default:
+    labels: {<<: *labels, local.lifecycle: disposable}
+
+volumes:
+  cache:
+    name: dotfiles-memory_model-cache
+    labels: {<<: *labels, local.lifecycle: cache}
