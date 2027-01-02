@@ -27,6 +27,7 @@ readme_diff() { git -C "$ROOT" diff -- ':(top,glob)**/README.md'; }
 readmes_before=$(readme_diff)
 
 while IFS= read -r -d '' dir; do
+    [ -d "$ROOT/$dir" ] || continue
     DIR=$(realpath "$ROOT/$dir")
     if [ -f "$DIR/.terraform-docs.yml" ]; then
         docker run --rm --volume "$DIR:/terraform-docs" -u "$(id -u)" quay.io/terraform-docs/terraform-docs:0.18.0 markdown /terraform-docs

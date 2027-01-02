@@ -40,6 +40,25 @@ run_hook() { run "$HOOKS/pre-commit.d/terraform-docs"; }
     assert [ -z "$(stub_calls docker)" ]
 }
 
+@test "deleting a nested folder and its parent does not block the commit" {
+    commit_file top/sub/file "old"
+    git rm -rq top
+    run_hook
+    assert_success
+    assert [ -z "$(stub_calls docker)" ]
+}
+
+@test "deleting a folder does not prevent processing a surviving module" {
+    commit_file deleted/sub/file "old"
+    git rm -rq deleted
+    echo 'x = 1' > modules/vpc/main.tf
+    git add modules/vpc/main.tf
+    run_hook
+    assert_success
+    run stub_calls docker
+    assert_output --partial "$T/repo/modules/vpc:/terraform-docs"
+}
+
 @test "terraform-docs rewrites a README: blocked, asks to review the change" {
     echo 'x = 1' > modules/vpc/main.tf
     git add modules/vpc/main.tf
