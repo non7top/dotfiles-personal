@@ -1,6 +1,6 @@
 FROM python:3.13-slim
 
-LABEL local.repo="non7top/dotfiles-personal" local.purpose="shared agent memory server" local.lifecycle="disposable"
+LABEL local.repo="non7top/dotfiles-personal" local.purpose="shared agent memory server" local.lifecycle="state"
 
 RUN pip install --no-cache-dir "mcp-memory-service[sqlite]==14.2.0"
 
