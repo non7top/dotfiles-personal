@@ -14,10 +14,12 @@ skills, loaded on demand and pointed to from the matching section:
 :``docker``: running tools in throwaway non-root containers; naming, labels and lifecycle of Docker objects
 :``gh-release``: release.yml after release-please: per-platform builds, provenance, cosign, apt repo, PyPI, and ``check.sh`` to audit repos
 :``git-workflow``: commits, branches, PRs, merging, GitHub Actions workflows
+:``gpu-notes``: hardware facts and a lookup of past GPU and local model results in the shared memory
 :``new-repo``: standard setup for a new GitHub repo (gh-repo-config, Dependabot, release-please and the forecast, conventional commits) and ``check.sh`` to audit repos
 :``npm-package``: new npm package and repo, first manual publish, npm trusted publisher, release.yml with provenance and no token, and ``check.sh`` to audit repos
 :``ops-safety``: remote hosts, service databases, PHP web roots
 :``remove-bg``: background removal and margin trimming with rembg in a CPU container
+:``wsl-launch-exe``: starting Windows programs from WSL and waiting until they are closed
 
 It is public: no hostnames, repo names, addresses or identifiers.
 
